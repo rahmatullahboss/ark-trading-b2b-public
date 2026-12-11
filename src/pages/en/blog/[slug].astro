@@ -1,0 +1,119 @@
+---
+import { env } from 'cloudflare:workers';
+import { sanitizeHtml, stripHtml } from '../../../lib/sanitize';
+import { getCanonicalBlogSlug, getRawBlogPostBySlug, getBlogPosts, normalizeThumbnail } from '../../../lib/blog';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { t } from '../../../i18n/utils';
+import ArticleSchema from '../../../components/ArticleSchema.astro';
+import BreadcrumbSchema from '../../../components/BreadcrumbSchema.astro';
+import { getSeoDescription } from '../../../lib/seo';
+import { getSiteMediaUrl } from '../../../lib/siteMedia';
+import { formatSiteDate } from '../../../lib/datetime';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug) return Astro.redirect('/en/blog');
+
+const canonicalRequestedSlug = getCanonicalBlogSlug(slug);
+if (canonicalRequestedSlug !== slug) return Astro.redirect(`/en/blog/${canonicalRequestedSlug}/`, 301);
+
+const locale = 'en';
+const rawData = await getRawBlogPostBySlug(env.DB, slug);
+const post = rawData
+  ? {
+      slug: getCanonicalBlogSlug(rawData.slug),
+      title: rawData.title_en,
+      content: rawData.content_en,
+      thumbnail: normalizeThumbnail(rawData.thumbnail),
+      publishedAt: rawData.created_at,
+    }
+  : null;
+const relatedPosts = (await getBlogPosts(env.DB, locale))
+  .filter((item) => item.slug !== slug)
+  .slice(0, 3)
+  .map((item) => ({
+    slug: item.slug,
+    title: item.title,
+  }));
+
+if (!post) return new Response('Not Found', { status: 404 });
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=60');
+
+const metaDescription = getSeoDescription(post.content, stripHtml(post.content).substring(0, 155));
+const heroImage = post.thumbnail || getSiteMediaUrl('logo');
+---
+
+<BaseLayout
+  autoBreadcrumb={false}
+  title={post.title}
+  description={metaDescription}
+  ogImage={heroImage}
+  locale={locale}
+  canonicalPath={`/en/blog/${post.slug}/`}
+  ogType="article"
+  publishedTime={post.publishedAt}
+  modifiedTime={rawData?.updated_at || rawData?.created_at || post.publishedAt}
+>
+  {rawData && <ArticleSchema slot="head" article={{ ...rawData, slug: post.slug }} image={heroImage} locale="en" />}
+  <BreadcrumbSchema slot="head" items={[
+    { name: 'Home', path: '/en/' },
+    { name: 'Blog', path: '/en/blog/' },
+    { name: post.title, path: `/en/blog/${post.slug}/` },
+  ]} />
+
+  <article class="bg-white">
+    <section class="relative overflow-hidden bg-slate-950 py-16 sm:py-20">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(210,43,43,0.22),_transparent_40%),linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(2,6,23,0.96))]"></div>
+      <div class="relative mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <nav class="mb-6 text-sm font-medium text-slate-300">
+          <a href="/en/" class="transition hover:text-white">Home</a>
+          <span class="mx-2 text-slate-500">/</span>
+          <a href="/en/blog/" class="transition hover:text-white">Blog</a>
+          <span class="mx-2 text-slate-500">/</span>
+          <span class="text-white">{post.title}</span>
+        </nav>
+        <time class="inline-flex rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1 text-xs font-bold tracking-[0.18em] text-red-200">
+          {t(locale, 'blog.published')}: {formatSiteDate(post.publishedAt, 'en-US')}
+        </time>
+        <h1 class="mt-5 text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl">{post.title}</h1>
+        <p class="mt-5 max-w-3xl text-base leading-8 text-slate-300">{metaDescription}</p>
+      </div>
+    </section>
+
+    <div class="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <div class="overflow-hidden rounded-[28px] border border-slate-200 bg-slate-100 shadow-sm">
+        <img src={heroImage} alt={post.title} class="aspect-[16/9] h-full w-full object-cover" />
+      </div>
+
+      <div class="blog-rich-content mt-10 max-w-none" set:html={sanitizeHtml(post.content, { demoteH1: true })} />
+
+      <div class="mt-12 border-t border-slate-200 pt-6">
+        <a href="/en/blog/" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 transition hover:border-slate-900 hover:text-slate-900">
+          ← {t(locale, 'common.back')} to Blog
+        </a>
+      </div>
+    </div>
+  </article>
+
+  {relatedPosts.length > 0 && (
+    <section class="bg-slate-50 pb-16">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <div class="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 class="text-2xl font-black text-slate-950">Related Articles</h2>
+          <div class="mt-5 grid gap-3">
+            {relatedPosts.map((related) => (
+              <a
+                href={`/en/blog/${related.slug}/`}
+                class="rounded-2xl border border-slate-200 px-4 py-4 text-base font-bold text-slate-800 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+              >
+                {related.title}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
+</BaseLayout>

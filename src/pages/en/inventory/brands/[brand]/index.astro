@@ -1,0 +1,257 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import BreadcrumbSchema from '../../../../../components/BreadcrumbSchema.astro';
+import { getPaginatedProducts } from '../../../../../lib/db';
+import { getWhatsAppUrl } from '../../../../../lib/contact';
+import { getSiteMediaUrl } from '../../../../../lib/siteMedia';
+import { SITE_DOMAIN } from '../../../../../lib/config';
+import { getBrandContent } from '../../../../../lib/brandContent';
+import { getCategoryContent } from '../../../../../lib/categoryContent';
+import { getDynamicOverrideBlocks, getDynamicOverrideBySlug } from '../../../../../lib/dynamicPageOverrides';
+import { getSettingString, getSiteSettings } from '../../../../../lib/siteSettings';
+import { getProductStatusBadge } from '../../../../../lib/productBadge';
+
+export const prerender = false;
+
+const { brand: brandSlug } = Astro.params;
+if (!brandSlug) return Astro.redirect('/en/inventory');
+
+const brandName = brandSlug
+  .split('-')
+  .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+  .join(' ');
+
+const { data: products, pagination } = await getPaginatedProducts(env.DB, {
+  brand: brandName,
+  limit: 24,
+  page: 1,
+});
+
+let finalProducts = products;
+let finalPagination = pagination;
+
+if (products.length === 0) {
+  const upperResult = await getPaginatedProducts(env.DB, {
+    brand: brandName.toUpperCase(),
+    limit: 24,
+    page: 1,
+  });
+  finalProducts = upperResult.data;
+  finalPagination = upperResult.pagination;
+}
+
+
+
+const locale = 'en';
+const settings = await getSiteSettings(env.DB, locale);
+const brandOverridesRaw = getSettingString(settings, 'brand_page_overrides', '');
+const brandOverrides = getDynamicOverrideBySlug(brandSlug, brandOverridesRaw);
+const brandFeatureBlocks = getDynamicOverrideBlocks(brandSlug, brandOverridesRaw, 'key_feature')
+  .map(([value]) => value)
+  .filter(Boolean);
+const inStockCount = finalPagination.inStockTotal;
+const categories = [...new Set(finalProducts.map(p => p.category))];
+const contactUrl = '/en/contact/';
+const whatsappUrl = getWhatsAppUrl(`I want to inquire about ${brandName} equipment`);
+
+const itemListSchema = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": `Used ${brandName} Equipment`,
+  "numberOfItems": finalPagination.total,
+  "itemListElement": finalProducts.slice(0, 10).map((p, i) => ({
+    "@type": "ListItem",
+    "position": i + 1,
+    "name": p.name,
+    "url": `${SITE_DOMAIN}/en/inventory/${p.urlSlug}/`,
+  })),
+};
+
+const brandContent = getBrandContent(brandName);
+const keyFeatures = brandFeatureBlocks.length > 0 ? brandFeatureBlocks : brandContent.en.keyFeatures;
+const heroBgImage = getSettingString(settings, 'brand_hero_bg_image', getSiteMediaUrl('heroConstruction'));
+const pageTitle = brandOverrides.meta_title || `Used ${brandName} Equipment from Japan — Ark Trading`;
+const pageDescription = brandOverrides.meta_description || brandContent.en.heroDesc;
+const heroBadge = brandOverrides.badge || `${inStockCount} in stock · ${finalPagination.total} listings`;
+const heroTitlePrefix = brandOverrides.title_prefix || `Used ${brandName}`;
+const heroTitleHighlight = brandOverrides.title_highlight || 'Equipment from Japan';
+const heroDescription = brandOverrides.hero_description || brandContent.en.heroDesc;
+const quoteLabel = brandOverrides.quote_label || 'Request a Quote →';
+const whatsappLabel = brandOverrides.whatsapp_label || 'WhatsApp Us';
+const totalLabel = brandOverrides.total_units_label || 'Inventory Listings';
+const readyLabel = brandOverrides.ready_to_ship_label || 'In Stock';
+const categoriesLabel = brandOverrides.categories_label || 'Listed Categories';
+const productsTitle = brandOverrides.products_title || `${brandName} Inventory`;
+const emptyTitle = brandOverrides.empty_title || `No ${brandName} equipment currently in stock`;
+const emptyCtaLabel = brandOverrides.empty_cta_label || 'Request Sourcing →';
+const aboutTitle = brandOverrides.about_title || `Why Choose ${brandName}?`;
+const aboutText = brandOverrides.about_text || brandContent.en.aboutText;
+const featuresTitle = brandOverrides.features_title || `${brandName} Key Features`;
+const ctaTitle = brandOverrides.cta_title || `Looking for a Specific ${brandName} Model?`;
+const ctaDescription = brandOverrides.cta_description || `We can source any ${brandName} model from Japan's top auctions. Tell us what you need.`;
+const ctaLabel = brandOverrides.cta_label || 'Contact Us →';
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=300');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  locale={locale}
+  canonicalPath={`/en/inventory/brands/${brandSlug}/`}
+>
+  <BreadcrumbSchema slot="head" items={[
+    { name: 'Home', path: '/en/' },
+    { name: 'Inventory', path: '/en/inventory/' },
+    { name: 'Brands', path: '/en/inventory/brands/' },
+    { name: brandName, path: `/en/inventory/brands/${brandSlug}/` },
+  ]} />
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(itemListSchema)} />
+
+  {/* Hero with Photo Overlay */}
+  <section class="relative overflow-hidden bg-slate-900 border-b border-brand-red">
+    <div class="absolute inset-0 opacity-20">
+      <img src={heroBgImage} alt="Background" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/90 to-transparent"></div>
+    </div>
+    <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <nav class="mb-6 text-sm font-medium text-slate-400">
+        <a href="/en/" class="hover:text-white transition">Home</a>
+        <span class="mx-2 text-slate-600">/</span>
+        <a href="/en/inventory/" class="hover:text-white transition">Inventory</a>
+        <span class="mx-2 text-slate-600">/</span>
+        <span class="text-white">{brandName}</span>
+      </nav>
+
+      <div class="grid lg:grid-cols-2 gap-12 items-center">
+        <div>
+          <div class="w-16 h-1 bg-brand-red mb-6"></div>
+          <div class="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 mb-6">
+            <span class="text-xs font-bold tracking-[0.18em] text-red-200 uppercase">
+              {heroBadge}
+            </span>
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-black text-white leading-tight tracking-tight mb-6">
+            {heroTitlePrefix}<br />
+            <span class="text-brand-red">{heroTitleHighlight}</span>
+          </h1>
+          <p class="text-lg text-slate-300 leading-relaxed max-w-2xl mb-8">
+            {heroDescription}
+          </p>
+          <div class="flex flex-wrap gap-4">
+            <a href={contactUrl} class="inline-flex items-center gap-2 rounded-xl bg-brand-red hover:bg-red-700 text-white font-bold px-8 py-4 transition shadow-lg">
+              {quoteLabel}
+            </a>
+            <a href={whatsappUrl} target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-green-600 text-white font-bold px-8 py-4 transition shadow-lg">
+              {whatsappLabel}
+            </a>
+          </div>
+        </div>
+        <div class="hidden lg:block">
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 text-center">
+              <p class="text-3xl font-black text-white">{finalPagination.total}</p>
+              <p class="text-sm font-medium text-slate-400 mt-1">{totalLabel}</p>
+            </div>
+            <div class="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 text-center">
+              <p class="text-3xl font-black text-green-400">{inStockCount}</p>
+              <p class="text-sm font-medium text-slate-400 mt-1">{readyLabel}</p>
+            </div>
+            <div class="col-span-2 bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6">
+              <p class="text-sm font-bold text-red-300 uppercase tracking-wider mb-2">{categoriesLabel}</p>
+              <div class="flex flex-wrap gap-2">
+                {categories.map(cat => {
+                  const categoryContent = getCategoryContent(cat);
+                  const categoryLabel = categoryContent?.nameEn || cat.replace(/_/g, ' ');
+                  return categoryContent ? (
+                    <a href={`/en/inventory/${categoryContent.slug}/`} class="text-sm font-bold text-white bg-white/10 hover:bg-brand-red px-3 py-1 rounded-full capitalize transition">{categoryLabel}</a>
+                  ) : (
+                    <span class="text-sm font-bold text-white bg-white/10 px-3 py-1 rounded-full capitalize">{categoryLabel}</span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Products */}
+  <section class="py-16 bg-slate-50">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <h2 class="text-3xl font-black text-slate-900 mb-10">
+        {productsTitle} <span class="text-brand-red">({finalPagination.total})</span>
+      </h2>
+      {finalProducts.length > 0 ? (
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {finalProducts.map(product => (
+            <a href={`/en/inventory/${product.urlSlug}/`} class="group block bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-slate-300 transition-all overflow-hidden">
+              <div class="aspect-[4/3] bg-slate-100 overflow-hidden relative">
+                {product.thumbnail ? (
+                  <img src={product.thumbnail} alt={product.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                ) : (
+                  <div class="w-full h-full flex items-center justify-center text-slate-400 bg-gradient-to-br from-slate-100 to-slate-200">
+                    <span class="text-sm font-semibold">No Image</span>
+                  </div>
+                )}
+                {['sold_out', 'coming_soon'].includes(product.status) && (
+                  <div class={`absolute top-2 right-2 ${getProductStatusBadge(product.status, 'en').cardBgClass} text-white text-xs font-bold px-2 py-1 rounded`}>
+                    {getProductStatusBadge(product.status, 'en').label}
+                  </div>
+                )}
+              </div>
+              <div class="p-4">
+                <p class="text-xs font-bold text-slate-400 mb-1">{product.brand} {product.model}</p>
+                <h3 class="text-sm font-bold text-slate-900 group-hover:text-brand-red transition line-clamp-2 mb-2">{product.name}</h3>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-slate-500">
+                    {product.year}{product.operatingHours && ` · ${product.operatingHours}h`}
+                  </span>
+                  {product.price && product.price !== 'Ask for Price' ? (
+                    <span class="text-sm font-bold text-brand-red">${Number(product.price).toLocaleString()}</span>
+                  ) : (
+                    <span class="text-xs font-semibold text-slate-500">Ask for Price</span>
+                  )}
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <div class="text-center py-20 bg-white rounded-2xl border border-slate-200">
+          <p class="text-lg font-semibold text-slate-500 mb-4">{emptyTitle}</p>
+          <a href={contactUrl} class="inline-flex items-center gap-2 rounded-xl bg-brand-red text-white font-bold px-6 py-3 hover:bg-red-700 transition shadow-lg">{emptyCtaLabel}</a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  {/* Brand SEO Profile Block */}
+  <section class="py-16 bg-white border-t border-slate-200">
+    <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+      <h2 class="text-3xl font-black text-slate-900 mb-6">{aboutTitle}</h2>
+      <p class="text-lg text-slate-600 leading-relaxed mb-10">{aboutText}</p>
+      
+      <h3 class="text-xl font-bold text-slate-900 mb-4">{featuresTitle}</h3>
+      <ul class="space-y-3">
+        {keyFeatures.map((feature) => (
+          <li class="flex items-start gap-3 text-slate-700">
+            <svg class="w-5 h-5 text-green-600 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            <span class="font-medium">{feature}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  {/* CTA */}
+  <section class="bg-brand-red py-16">
+    <div class="mx-auto max-w-4xl px-4 text-center">
+      <h2 class="text-3xl font-black text-white mb-4">{ctaTitle}</h2>
+      <p class="text-lg text-red-100 font-medium mb-8">{ctaDescription}</p>
+      <a href={contactUrl} class="inline-flex bg-white text-brand-red font-bold px-10 py-4 rounded-xl hover:bg-slate-50 transition shadow-xl text-lg">{ctaLabel}</a>
+    </div>
+  </section>
+</BaseLayout>

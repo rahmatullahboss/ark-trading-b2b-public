@@ -1,0 +1,157 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  listPublishedGuides,
+  getDistinctBrands,
+  getDistinctTypes,
+} from '../../lib/machineGuide';
+import { t } from '../../i18n/utils';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import PaginationNav from '../../components/PaginationNav.astro';
+
+export const prerender = false;
+
+const locale = 'ja';
+const settings = await getSiteSettings(env.DB, locale);
+const metaTitle = getSettingString(settings, 'machine_guide_meta_title', t(locale, 'machineGuide.title'));
+const metaDescription = getSettingString(settings, 'machine_guide_meta_description', t(locale, 'machineGuide.subtitle'));
+const heroTitle = getSettingString(settings, 'machine_guide_hero_title', t(locale, 'machineGuide.title'));
+const heroSubtitle = getSettingString(settings, 'machine_guide_hero_subtitle', t(locale, 'machineGuide.subtitle'));
+
+const url = new URL(Astro.request.url);
+const page = Math.max(parseInt(url.searchParams.get('page') || '1', 10) || 1, 1);
+const activeBrand = url.searchParams.get('brand') || '';
+const activeType = url.searchParams.get('type') || '';
+const isNonCanonicalView = Boolean(activeBrand || activeType || page > 1);
+
+const [result, brands, types] = await Promise.all([
+  listPublishedGuides(env.DB, { page, pageSize: 24, brand: activeBrand || undefined, type: activeType || undefined }, locale),
+  getDistinctBrands(env.DB),
+  getDistinctTypes(env.DB),
+]);
+
+const PAGE_SIZE = 24;
+const totalPages = Math.max(Math.ceil(result.total / PAGE_SIZE), 1);
+const currentPage = Math.min(page, totalPages);
+
+function buildHref(nextPage: number): string {
+  const params = new URLSearchParams();
+  if (activeBrand) params.set('brand', activeBrand);
+  if (activeType) params.set('type', activeType);
+  if (nextPage > 1) params.set('page', String(nextPage));
+  const qs = params.toString();
+  return `/machine-guide/${qs ? `?${qs}` : ''}`;
+}
+
+function buildFilterHref(brand: string, type: string): string {
+  const params = new URLSearchParams();
+  if (brand) params.set('brand', brand);
+  if (type) params.set('type', type);
+  const qs = params.toString();
+  return `/machine-guide/${qs ? `?${qs}` : ''}`;
+}
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=60');
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  locale={locale}
+  canonicalPath="/machine-guide/"
+  noindex={isNonCanonicalView}
+>
+
+  <section class="relative overflow-hidden bg-slate-950 py-20 sm:py-24">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(240,165,0,0.18),_transparent_42%),linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(2,6,23,0.96))]"></div>
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <h1 class="text-4xl font-black tracking-tight text-white sm:text-5xl">{heroTitle}</h1>
+        <p class="mt-4 text-lg font-medium leading-8 text-slate-300">{heroSubtitle}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-slate-50 py-12 sm:py-14">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Type chips */}
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <span class="mr-2 text-xs font-bold uppercase tracking-widest text-slate-500">{t(locale, 'machineGuide.filterByType')}</span>
+        <a
+          href={buildFilterHref(activeBrand, '')}
+          class={`rounded-full border px-3 py-1 text-xs font-bold transition ${!activeType ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-red-500 hover:text-red-600'}`}
+        >{t(locale, 'machineGuide.browseAll')}</a>
+        {types.map((tp) => (
+          <a
+            href={buildFilterHref(activeBrand, tp)}
+            class={`rounded-full border px-3 py-1 text-xs font-bold transition ${activeType === tp ? 'border-red-600 bg-red-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-red-500 hover:text-red-600'}`}
+          >{t(locale, `machineGuide.typeLabels.${tp}` as any)}</a>
+        ))}
+      </div>
+
+      {/* Brand chips */}
+      {brands.length > 0 && (
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-2 text-xs font-bold uppercase tracking-widest text-slate-500">{t(locale, 'machineGuide.filterByBrand')}</span>
+          {brands.map((b) => (
+            <a
+              href={buildFilterHref(b, activeType)}
+              class={`rounded-full border px-3 py-1 text-xs font-bold transition ${activeBrand === b ? 'border-accent bg-accent text-slate-950' : 'border-slate-300 bg-white text-slate-700 hover:border-accent hover:text-accent-dark'}`}
+            >{b}</a>
+          ))}
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="bg-slate-50 pb-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {result.items.length === 0 ? (
+        <div class="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center shadow-sm">
+          <p class="text-base font-medium text-slate-500">{t(locale, 'machineGuide.noGuides')}</p>
+        </div>
+      ) : (
+        <>
+          <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {result.items.map((g) => (
+              <a
+                href={`/machine-guide/${g.slug}/`}
+                class="group overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/70"
+              >
+                <div class="aspect-[16/10] overflow-hidden bg-slate-200">
+                  {g.coverImage && (
+                    <img
+                      src={g.coverImage}
+                      alt={g.title}
+                      loading="lazy"
+                      class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  )}
+                </div>
+                <div class="flex flex-col gap-3 p-6">
+                  <div class="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+                    <span>{g.brand}</span>
+                    <span>{t(locale, `machineGuide.typeLabels.${g.type}` as any)}</span>
+                  </div>
+                  <h2 class="text-2xl font-black leading-tight text-slate-900">{g.title}</h2>
+                  <span class="inline-flex items-center gap-2 text-sm font-bold tracking-wide text-red-600">
+                    {t(locale, 'machineGuide.viewMachine')}
+                    <span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+          <PaginationNav
+            page={currentPage}
+            totalPages={totalPages}
+            prevHref={buildHref(currentPage - 1)}
+            nextHref={buildHref(currentPage + 1)}
+            summary={`${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, result.total)} / ${result.total}`}
+          />
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>

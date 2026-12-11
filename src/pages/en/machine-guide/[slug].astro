@@ -1,0 +1,257 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getGuideBySlug } from '../../../lib/machineGuide';
+import { t } from '../../../i18n/utils';
+import { sanitizeHtml, stripHtml } from '../../../lib/sanitize';
+import FaqAccordion from '../../../components/FaqAccordion.astro';
+import BreadcrumbSchema from '../../../components/BreadcrumbSchema.astro';
+import FAQSchema from '../../../components/FAQSchema.astro';
+import GalleryLightbox from '../../../components/GalleryLightbox';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug) return Astro.redirect('/en/machine-guide/');
+
+const locale = 'en';
+const guide = await getGuideBySlug(env.DB, slug, locale);
+if (!guide) {
+  Astro.response.status = 404;
+  return new Response('Not Found', { status: 404 });
+}
+
+const renderedDescription = sanitizeHtml(guide.description ?? '');
+const metaTitle = guide.metaTitle || `${guide.title} | ARK TRADING`;
+const metaDescription = guide.metaDescription || stripHtml(guide.description || guide.title).slice(0, 160);
+const ogImage = guide.coverImage;
+const typeLabel = t(locale, `machineGuide.typeLabels.${guide.type}` as any);
+const exportCountries = t(locale, 'machineGuide.exportCountries') as unknown as string[];
+const whyBullets = t(locale, 'machineGuide.whyBullets') as unknown as string[];
+const whatsappPrefill = encodeURIComponent(
+  (t(locale, 'machineGuide.whatsappPrefill') as string).replace('{title}', guide.title)
+);
+const specsForFaq = guide.faqs.map((f) => ({ question: f.question, answer: f.answer }));
+const galleryImages = guide.images.map((i) => i.url);
+const showInquiryButton = guide.pageOptions.showInquiryButton;
+const showSpecsTable = guide.pageOptions.showSpecsTable;
+const showFaqSection = guide.pageOptions.showFaqSection;
+const showRelatedMachines = guide.pageOptions.showRelatedMachines;
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=60');
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  ogImage={ogImage}
+  locale={locale}
+  canonicalPath={`/en/machine-guide/${guide.slug}/`}
+>
+  {/* Hero */}
+  <section class="relative overflow-hidden bg-slate-950 py-20 sm:py-24">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(240,165,0,0.18),_transparent_42%),linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(2,6,23,0.96))]"></div>
+    <div class="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <nav class="mb-6 text-sm font-medium text-slate-300">
+        <a href="/en/" class="transition hover:text-white">Home</a>
+        <span class="mx-2 text-slate-500">/</span>
+        <a href="/en/machine-guide/" class="transition hover:text-white">{t(locale, 'machineGuide.title')}</a>
+        <span class="mx-2 text-slate-500">/</span>
+        <span class="text-white">{guide.title}</span>
+      </nav>
+      <span class="inline-flex rounded-full border border-accent/40 bg-accent/10 px-4 py-1 text-xs font-bold tracking-[0.18em] text-accent-light">
+        {typeLabel}
+      </span>
+      <h1 class="mt-5 text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl">{guide.title}</h1>
+      <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5">
+        {[
+          { label: 'Brand', value: guide.brand },
+          { label: 'Type', value: typeLabel },
+          { label: 'Weight Class', value: guide.weightClass },
+          { label: 'Production', value: guide.productionYears },
+          { label: 'Export from', value: guide.exportFrom },
+        ].filter((m) => m.value).map((m) => (
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{m.label}</div>
+            <div class="mt-1 text-sm font-semibold text-white">{m.value}</div>
+          </div>
+        ))}
+      </div>
+      {showInquiryButton && (
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a
+            href={`/en/contact/?machine=${guide.slug}`}
+            class="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-7 py-3.5 text-sm font-bold text-slate-950 transition hover:bg-accent-light"
+          >📩 {t(locale, 'machineGuide.sendInquiry')}</a>
+          <a
+            href={`mailto:sales@arktrading.co.jp?subject=${encodeURIComponent('Spec sheet: ' + guide.title)}`}
+            class="inline-flex items-center justify-center gap-2 rounded-md border border-white/20 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
+          >📋 {t(locale, 'machineGuide.downloadSpecSheet')}</a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  {/* Image gallery */}
+  {galleryImages.length > 0 && (
+    <section class="bg-white py-12">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <GalleryLightbox client:load images={galleryImages} title={guide.title} />
+      </div>
+    </section>
+  )}
+
+  <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <div class="grid gap-10 lg:grid-cols-[1fr_320px]">
+      <div class="flex flex-col gap-10">
+        {/* About */}
+        {renderedDescription && (
+          <section>
+            <h2 class="mb-4 flex items-center gap-2 text-2xl font-bold text-slate-900">
+              <span class="h-5 w-1 rounded bg-accent"></span>
+              {t(locale, 'machineGuide.about')}
+            </h2>
+            <div class="prose machine-guide-rich-content max-w-none text-base leading-8 text-slate-700" set:html={renderedDescription}></div>
+          </section>
+        )}
+
+        {/* Specs */}
+        {showSpecsTable && guide.specs.length > 0 && (
+          <section>
+            <h2 class="mb-4 flex items-center gap-2 text-2xl font-bold text-slate-900">
+              <span class="h-5 w-1 rounded bg-accent"></span>
+              {t(locale, 'machineGuide.specs')}
+            </h2>
+            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <table class="w-full text-sm">
+                <tbody>
+                  {guide.specs.map((s, i) => (
+                    <tr class={i % 2 === 0 ? 'bg-slate-50' : 'bg-white'}>
+                      <td class="w-2/5 px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">{s.label}</td>
+                      <td class="px-6 py-3 font-medium text-slate-900">
+                        {s.value}{s.unit ? ` ${s.unit}` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* FAQ */}
+        {showFaqSection && guide.faqs.length > 0 && (
+          <section>
+            <h2 class="mb-4 flex items-center gap-2 text-2xl font-bold text-slate-900">
+              <span class="h-5 w-1 rounded bg-accent"></span>
+              {t(locale, 'machineGuide.faq')}
+            </h2>
+            <FaqAccordion faqs={specsForFaq} locale={locale} />
+          </section>
+        )}
+
+        {/* Related */}
+        {showRelatedMachines && guide.relatedGuides.length > 0 && (
+          <section>
+            <h2 class="mb-4 flex items-center gap-2 text-2xl font-bold text-slate-900">
+              <span class="h-5 w-1 rounded bg-accent"></span>
+              Related Machines
+            </h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+              {guide.relatedGuides.map((related) => (
+                <a href={`/en/machine-guide/${related.slug}/`} class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+                  <div class="aspect-[16/10] bg-slate-100">
+                    {related.coverImage && <img src={related.coverImage} alt={related.title} loading="lazy" class="h-full w-full object-cover transition group-hover:scale-105" />}
+                  </div>
+                  <div class="p-4">
+                    <div class="text-xs font-bold uppercase tracking-widest text-slate-500">{related.brand} · {t(locale, `machineGuide.typeLabels.${related.type}` as any)}</div>
+                    <h3 class="mt-2 text-lg font-black text-slate-900">{related.title}</h3>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Sidebar */}
+      <aside class="flex flex-col gap-5 lg:sticky lg:top-20 lg:self-start">
+        {showInquiryButton && (
+          <div class="rounded-2xl bg-accent p-6 shadow-lg shadow-accent/20">
+            <h3 class="text-xl font-extrabold text-slate-950">Get a Free Quote</h3>
+            <p class="mt-2 text-sm text-slate-950/70">Interested in {guide.title}? Contact ARK TRADING for pricing, availability, and shipping.</p>
+            <a
+              href={`/en/contact/?machine=${guide.slug}`}
+              class="mt-4 block w-full rounded-md bg-slate-950 py-3 text-center text-sm font-bold text-white transition hover:bg-slate-800"
+            >📩 {t(locale, 'machineGuide.sendInquiry')}</a>
+            <a
+              href={`https://wa.me/819012345678?text=${whatsappPrefill}`}
+              class="mt-2 block w-full rounded-md border border-slate-950/30 py-3 text-center text-sm font-semibold text-slate-950 transition hover:border-slate-950"
+            >📞 WhatsApp / LINE</a>
+          </div>
+        )}
+
+        {showSpecsTable && guide.specs.length > 0 && (
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <h4 class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">{t(locale, 'machineGuide.quickSpecs')}</h4>
+            <dl class="flex flex-col gap-2 text-sm">
+              {guide.specs.slice(0, 6).map((s) => (
+                <div class="flex justify-between">
+                  <dt class="text-slate-500">{s.label}</dt>
+                  <dd class="font-semibold text-slate-900">{s.value}{s.unit ? ` ${s.unit}` : ''}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {Array.isArray(exportCountries) && exportCountries.length > 0 && (
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <h4 class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">{t(locale, 'machineGuide.exportTo')}</h4>
+            <div class="flex flex-wrap gap-2">
+              {exportCountries.map((c) => (
+                <span class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{c}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {Array.isArray(whyBullets) && whyBullets.length > 0 && (
+          <div class="rounded-2xl border border-slate-200 bg-white p-5">
+            <h4 class="mb-3 text-xs font-bold uppercase tracking-widest text-slate-500">{t(locale, 'machineGuide.whyArk')}</h4>
+            <ul class="flex flex-col gap-2 text-sm text-slate-700">
+              {whyBullets.map((b) => (
+                <li class="flex items-start gap-2"><span>•</span><span>{b}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+    </div>
+  </div>
+
+  {/* Final CTA */}
+  {showInquiryButton && (
+    <section class="bg-slate-950 py-14 text-center">
+      <h2 class="text-3xl font-extrabold text-white sm:text-4xl">Looking for {guide.title}?</h2>
+      <p class="mt-2 text-base text-slate-300">Contact ARK TRADING LLC today. Fast response, competitive pricing, worldwide shipping from Japan.</p>
+      <a
+        href={`/en/contact/?machine=${guide.slug}`}
+        class="mt-6 inline-flex items-center gap-2 rounded-md bg-accent px-8 py-3.5 text-sm font-bold text-slate-950 transition hover:bg-accent-light"
+      >📩 {t(locale, 'machineGuide.sendInquiry')}</a>
+    </section>
+  )}
+
+  <BreadcrumbSchema
+    items={[
+      { name: 'Home', path: '/en/' },
+      { name: t(locale, 'machineGuide.title') as string, path: '/en/machine-guide/' },
+      { name: guide.title, path: `/en/machine-guide/${guide.slug}/` },
+    ]}
+  />
+  {showFaqSection && guide.faqs.length > 0 && (
+    <FAQSchema
+      items={guide.faqs.map((f) => ({ question: f.question, answer: f.answer }))}
+    />
+  )}
+</BaseLayout>

@@ -1,0 +1,18 @@
+---
+import { buildProductSchema, type ProductSchemaProduct } from '../lib/productSchema';
+
+/**
+ * ProductSchema.astro
+ * Product JSON-LD markup for individual inventory items.
+ */
+interface Props {
+  product: ProductSchemaProduct;
+  image?: string;
+  locale: 'en' | 'ja';
+}
+
+const { product, image, locale } = Astro.props;
+const schema = buildProductSchema({ product, image, locale });
+---
+
+{schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />}

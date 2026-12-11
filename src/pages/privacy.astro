@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSettingString, getSiteSettings } from '../lib/siteSettings';
+import { getSettingProfileRows } from '../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../lib/siteRichText';
+
+const locale = 'ja';
+const settings = await getSiteSettings(env.DB, locale);
+const pageTitle = getSettingString(settings, 'privacy_title', 'プライバシーポリシー');
+const metaTitle = getSettingString(settings, 'privacy_meta_title', pageTitle);
+const metaDescription = getSettingString(settings, 'privacy_meta_description', 'Ark Tradingのプライバシーポリシー。お問い合わせ情報、取引情報、サイト利用データの取扱いについて説明します。');
+const intro = getSettingString(settings, 'privacy_intro', 'Ark Tradingは、お客様からお預かりする個人情報と事業情報を適切に保護し、輸出取引およびお問い合わせ対応に必要な範囲でのみ使用します。');
+const introHtml = renderSiteRichText(intro);
+const sections = getSettingProfileRows(settings, 'privacy_sections', [
+  '1. 収集する情報|お問い合わせフォーム、メール、WhatsApp等を通じて、お名前、会社名、メールアドレス、電話番号、商品関心情報、メッセージ内容などを取得する場合があります。',
+  '2. 利用目的|取得した情報は、在庫確認、見積書作成、輸出手配、アフターサポート、本人確認、サービス改善、および関連するご案内のために使用します。',
+  '3. 第三者提供|法令に基づく場合を除き、お客様の同意なく第三者へ個人情報を販売または提供することはありません。輸送会社、通関業者、決済関連事業者など、取引履行に必要な委託先へ必要最小限の情報を共有する場合があります。',
+  '4. データ保管と安全管理|当社は合理的な安全対策を講じ、不正アクセス、漏えい、改ざん、紛失を防止するよう努めます。保存期間は、法令遵守および取引上必要な期間に限定します。',
+  '5. お問い合わせ|プライバシーに関するお問い合わせは、info@arktrading.co.jp までご連絡ください。',
+]);
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  locale={locale}
+>
+  <section class="bg-brand-blue py-20 border-b border-brand-red">
+    <div class="max-w-5xl mx-auto px-4 text-center">
+      <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-5">{pageTitle}</h1>
+      <div class="text-slate-300 text-lg max-w-3xl mx-auto" set:html={introHtml} />
+    </div>
+  </section>
+
+  <section class="py-16 bg-slate-50">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 space-y-10">
+        {sections.map((section) => (
+          <section>
+            <h2 class="text-2xl font-bold text-slate-900 mb-4">{section.label}</h2>
+            <p class="text-slate-600 leading-8 whitespace-pre-line">{section.value}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

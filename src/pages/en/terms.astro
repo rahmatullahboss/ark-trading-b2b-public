@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import { getSettingProfileRows } from '../../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../../lib/siteRichText';
+
+const locale = 'en';
+const settings = await getSiteSettings(env.DB, locale);
+const pageTitle = getSettingString(settings, 'terms_title', 'Terms of Export');
+const metaTitle = getSettingString(settings, 'terms_meta_title', pageTitle);
+const metaDescription = getSettingString(settings, 'terms_meta_description', 'Ark Trading terms covering quotations, inventory availability, export handling, used equipment condition, and buyer responsibilities.');
+const intro = getSettingString(settings, 'terms_intro', 'These terms summarize the standard commercial conditions for stock confirmation, quotations, purchases, and export coordination with Ark Trading.');
+const introHtml = renderSiteRichText(intro);
+const sections = getSettingProfileRows(settings, 'terms_sections', [
+  '1. Stock and Pricing|Stock availability, pricing, and specifications may change without notice. Buyers should reconfirm the latest stock status and quotation before payment.',
+  '2. Quotations and Payment|The conditions stated in the official quotation or invoice, including currency, payment terms, and shipping basis, take precedence over general website information.',
+  "3. Export and Delivery|Shipment timing may vary based on vessel schedules, port conditions, customs procedures, and destination country requirements. Import permits, taxes, and local compliance remain the buyer's responsibility unless otherwise agreed in writing.",
+  '4. Used Equipment Condition|Used equipment and vehicles are generally sold on an as-is basis. Pre-shipment checks are performed, but normal wear, age-related variation, and cosmetic differences are inherent to used stock.',
+  '5. Contact|For policy-related questions, contact info@arktrading.co.jp.',
+]);
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  locale={locale}
+>
+  <section class="bg-brand-blue py-20 border-b border-brand-red">
+    <div class="max-w-5xl mx-auto px-4 text-center">
+      <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-5">{pageTitle}</h1>
+      <div class="text-slate-300 text-lg max-w-3xl mx-auto" set:html={introHtml} />
+    </div>
+  </section>
+
+  <section class="py-16 bg-slate-50">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 space-y-10">
+        {sections.map((section) => (
+          <section>
+            <h2 class="text-2xl font-bold text-slate-900 mb-4">{section.label}</h2>
+            <p class="text-slate-600 leading-8 whitespace-pre-line">{section.value}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

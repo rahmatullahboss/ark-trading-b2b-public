@@ -1,0 +1,7 @@
+---
+import { buildHomepageSchema } from '../lib/schemaOrg';
+
+const schema = buildHomepageSchema();
+---
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />

@@ -1,0 +1,168 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getBlogPosts } from '../../../lib/blog';
+import { getPublishedGalleries } from '../../../lib/gallery';
+import { t } from '../../../i18n/utils';
+import { getSiteMediaUrl } from '../../../lib/siteMedia';
+import PaginationNav from '../../../components/PaginationNav.astro';
+import { formatSiteDate } from '../../../lib/datetime';
+import { getSettingString, getSiteSettings } from '../../../lib/siteSettings';
+import { stripHtml } from '../../../lib/sanitize';
+
+export const prerender = false;
+
+const locale = 'en';
+const settings = await getSiteSettings(env.DB, locale);
+const posts = await getBlogPosts(env.DB, locale);
+const galleries = await getPublishedGalleries(env.DB, locale, 6);
+const fallbackImage = getSiteMediaUrl('logo');
+const bgImage = getSettingString(settings, 'blog_hero_bg_image', '/api/upload/663353341_26276741038661875_5234667890133732364_n.jpg');
+const blogMetaTitle = getSettingString(settings, 'blog_meta_title', t(locale, 'blog.title'));
+const blogMetaDescription = getSettingString(settings, 'blog_meta_description', 'Ark Trading Latest News — Latest news and insights on used heavy equipment, construction machinery, and international export.');
+const blogHeroBadge = getSettingString(settings, 'blog_hero_badge', 'Ark Trading Journal');
+const blogHeroTitle = getSettingString(settings, 'blog_hero_title', t(locale, 'blog.title'));
+const blogHeroSubtitle = getSettingString(settings, 'blog_hero_subtitle', t(locale, 'blog.subtitle'));
+const PAGE_SIZE = 8;
+const page = Math.max(parseInt(Astro.url.searchParams.get('page') || '1', 10) || 1, 1);
+const isPaginatedView = page > 1;
+const totalPages = Math.max(Math.ceil(posts.length / PAGE_SIZE), 1);
+const currentPage = Math.min(page, totalPages);
+const paginatedPosts = posts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+const buildPageHref = (nextPage: number) => nextPage <= 1 ? '/en/blog/' : `/en/blog/?page=${nextPage}`;
+
+const getExcerpt = (content: string, maxLength = 130) => {
+  const text = content
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength).trimEnd()}…`;
+};
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=60');
+---
+
+<BaseLayout
+  title={blogMetaTitle}
+  description={blogMetaDescription}
+  locale={locale}
+  noindex={isPaginatedView}
+>
+  {/* Hero Section */}
+  <div class="bg-slate-900 border-b border-brand-red relative overflow-hidden">
+    <div class="absolute inset-0 opacity-20">
+      <img src={bgImage} alt="Background" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 to-transparent"></div>
+    </div>
+    
+    <div class="max-w-7xl mx-auto px-4 py-20 lg:py-28 relative z-10">
+      <span class="inline-flex w-fit items-center rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1 text-xs font-bold tracking-[0.24em] text-red-200 mb-6 tracking-widest uppercase">
+        {blogHeroBadge}
+      </span>
+      <h1 class="text-4xl md:text-6xl font-extrabold text-white mb-6 uppercase tracking-tight">{blogHeroTitle}</h1>
+      <p class="text-xl text-slate-300 font-medium max-w-2xl leading-relaxed">
+        {blogHeroSubtitle}
+      </p>
+    </div>
+  </div>
+
+  <section class="bg-slate-50 py-14 sm:py-16">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {posts.length === 0 ? (
+        <div class="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center shadow-sm">
+          <p class="text-base font-medium text-slate-500">{t(locale, 'blog.no_posts')}</p>
+        </div>
+      ) : (
+        <div class="space-y-4">
+          {paginatedPosts.map(post => (
+            <a
+              href={`/en/blog/${post.slug}/`}
+              class="group flex w-full flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-300 hover:border-slate-300 hover:shadow-md sm:flex-row sm:items-start sm:p-5"
+            >
+              <div class="h-28 w-full overflow-hidden rounded-xl bg-slate-200 sm:h-24 sm:w-40 sm:flex-shrink-0">
+                <img
+                  src={post.thumbnail || fallbackImage}
+                  alt={post.title}
+                  loading="lazy"
+                  class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+              </div>
+              <div class="flex min-w-0 flex-1 flex-col gap-2 sm:pt-1">
+                <time class="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+                  {formatSiteDate(post.publishedAt, 'en-US')}
+                </time>
+                <h2 class="text-xl font-black leading-tight text-slate-900 sm:text-2xl">{post.title}</h2>
+                <p class="max-w-4xl text-sm leading-7 text-slate-600 line-clamp-2">
+                  {getExcerpt(post.content)}
+                </p>
+                <span class="inline-flex items-center gap-2 text-sm font-bold tracking-wide text-red-600">
+                  {t(locale, 'blog.read_more')}
+                  <span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+        <PaginationNav
+          page={currentPage}
+          totalPages={totalPages}
+          prevHref={buildPageHref(currentPage - 1)}
+          nextHref={buildPageHref(currentPage + 1)}
+          summary={`Showing ${(currentPage - 1) * PAGE_SIZE + 1}-${Math.min(currentPage * PAGE_SIZE, posts.length)} of ${posts.length}`}
+        />
+      )}
+    </div>
+  </section>
+
+  <section class="bg-white py-14 sm:py-16 border-t border-slate-200">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+        <div>
+          <h2 class="text-3xl font-black tracking-tight text-slate-900">{t(locale, 'gallery.title')}</h2>
+          <p class="mt-2 text-sm leading-6 text-slate-500">{t(locale, 'gallery.subtitle')}</p>
+        </div>
+        <a href="/en/gallery/" class="text-sm font-bold text-red-600 transition hover:text-red-700">{t(locale, 'blog.read_more')}</a>
+      </div>
+
+      {galleries.length === 0 ? (
+        <div class="rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-16 text-center">
+          <p class="text-base font-medium text-slate-500">{t(locale, 'gallery.no_posts')}</p>
+        </div>
+      ) : (
+        <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {galleries.map((gallery) => (
+            <a
+              href={`/en/gallery/${gallery.slug}/`}
+              class="group overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 transition hover:-translate-y-1 hover:border-slate-300 hover:shadow-lg"
+            >
+              <div class="aspect-[16/10] overflow-hidden bg-slate-200">
+                <img
+                  src={gallery.coverImage || fallbackImage}
+                  alt={gallery.title}
+                  loading="lazy"
+                  class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+              </div>
+              <div class="space-y-2 p-5">
+                <div class="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
+                  <time>{formatSiteDate(gallery.createdAt, 'en-US')}</time>
+                  <span>{gallery.photoCount} {t(locale, 'gallery.photos')}</span>
+                </div>
+                <h3 class="text-xl font-black leading-tight text-slate-900">{gallery.title}</h3>
+                <p class="line-clamp-2 text-sm leading-6 text-slate-600">
+                  {stripHtml(gallery.description || gallery.descriptionJa || '')}
+                </p>
+                <span class="inline-flex items-center gap-2 text-sm font-bold tracking-wide text-red-600">
+                  {t(locale, 'gallery.read_more')}
+                  <span class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>

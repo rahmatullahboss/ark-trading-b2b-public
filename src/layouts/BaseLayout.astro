@@ -1,0 +1,135 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import FloatingContact from '../components/FloatingContact.astro';
+import MobileBottomNav from '../components/MobileBottomNav.astro';
+import Analytics from '../components/Analytics.astro';
+import '../styles/fonts.css';
+import '../styles/global.css';
+import { getSiteMediaUrl } from '../lib/siteMedia';
+import {
+	getCanonicalPath,
+	getLocaleAlternates,
+	formatMetaTitle,
+	getSeoDescription,
+	resolveOgImage,
+	hasExplicitBreadcrumbSchema,
+} from '../lib/seo';
+import { buildContentSecurityPolicy } from '../lib/security';
+import BreadcrumbSchema from '../components/BreadcrumbSchema.astro';
+
+interface Props {
+	title: string;
+	description?: string;
+	ogImage?: string;
+	locale?: string;
+	canonicalPath?: string;
+	ogType?: 'website' | 'article' | 'product';
+	noindex?: boolean;
+	publishedTime?: string;
+	modifiedTime?: string;
+	preloadImage?: string;
+	preloadImageSrcset?: string;
+	preloadImageSizes?: string;
+	header?: 'default' | 'dark';
+	autoBreadcrumb?: boolean;
+}
+
+const {
+	title,
+	description,
+	ogImage,
+	locale,
+	canonicalPath,
+	ogType = 'website',
+	noindex = false,
+	publishedTime,
+	modifiedTime,
+	preloadImage,
+	preloadImageSrcset,
+	preloadImageSizes,
+	header = 'default',
+	autoBreadcrumb = true,
+} = Astro.props;
+const lang = (locale as 'ja' | 'en') || (Astro.currentLocale as 'ja' | 'en') || 'ja';
+const defaultDescription = lang === 'ja'
+	? '厳選された日本製中古重機・車両を世界中の港へ。名古屋から直接輸出。'
+	: 'Premium Japanese Heavy Machinery & Vehicles. Direct from Nagoya.';
+const resolvedDescription = description || defaultDescription;
+const faviconPng = getSiteMediaUrl('faviconPng');
+const faviconIco = getSiteMediaUrl('faviconIco');
+const currentPath = getCanonicalPath(canonicalPath || Astro.url.pathname);
+const canonicalUrl = new URL(currentPath, Astro.site).toString();
+const alternateLinks = getLocaleAlternates(currentPath);
+const metaTitle = formatMetaTitle(title);
+const metaDescription = getSeoDescription(resolvedDescription);
+const metaOgImage = resolveOgImage(ogImage);
+const robots = noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const ogLocale = lang === 'ja' ? 'ja_JP' : 'en_US';
+const alternateOgLocales = lang === 'ja' ? ['en_US'] : ['ja_JP'];
+const contentSecurityPolicy = buildContentSecurityPolicy();
+const pageHasExplicitBreadcrumbSchema = hasExplicitBreadcrumbSchema(Astro.url.pathname);
+---
+
+<!doctype html>
+<html lang={lang}>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="description" content={metaDescription} />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="robots" content={robots} />
+		<meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
+		<meta name="referrer" content="strict-origin-when-cross-origin" />
+		<link rel="icon" type="image/png" href={faviconPng} />
+		<link rel="alternate icon" type="image/x-icon" href={faviconIco} />
+		<link rel="canonical" href={canonicalUrl} />
+		{alternateLinks.map((link) => (
+			<link rel="alternate" hreflang={link.hrefLang} href={link.href} />
+		))}
+		<meta name="generator" content={Astro.generator} />
+		<title>{metaTitle}</title>
+
+		<meta property="og:site_name" content="Ark Trading LLC" />
+		<meta property="og:title" content={metaTitle} />
+		<meta property="og:description" content={metaDescription} />
+		<meta property="og:type" content={ogType} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:image" content={metaOgImage} />
+		<meta property="og:locale" content={ogLocale} />
+		{alternateOgLocales.map((ogAlt) => (
+			<meta property="og:locale:alternate" content={ogAlt} />
+		))}
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={metaTitle} />
+		<meta name="twitter:description" content={metaDescription} />
+		<meta name="twitter:image" content={metaOgImage} />
+
+		{publishedTime && <meta property="article:published_time" content={new Date(publishedTime).toISOString()} />}
+		{modifiedTime && <meta property="article:modified_time" content={new Date(modifiedTime).toISOString()} />}
+
+		{preloadImage && (
+			<link
+				rel="preload"
+				as="image"
+				href={preloadImage}
+				imagesrcset={preloadImageSrcset}
+				imagesizes={preloadImageSizes}
+				fetchpriority="high"
+			/>
+		)}
+		<Analytics placement="head" />
+		<slot name="head" />
+        {autoBreadcrumb && !pageHasExplicitBreadcrumbSchema && <BreadcrumbSchema />}
+	</head>
+	<body class="site-shell bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+		<Analytics placement="body" />
+		<Header lang={lang} variant={header} />
+		<main class="site-main flex-grow">
+			<slot />
+		</main>
+		<Footer lang={lang} />
+        <MobileBottomNav />
+        <FloatingContact lang={lang} />
+	</body>
+</html>

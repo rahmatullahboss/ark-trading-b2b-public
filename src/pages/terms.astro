@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSettingString, getSiteSettings } from '../lib/siteSettings';
+import { getSettingProfileRows } from '../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../lib/siteRichText';
+
+const locale = 'ja';
+const settings = await getSiteSettings(env.DB, locale);
+const pageTitle = getSettingString(settings, 'terms_title', '取引規約');
+const metaTitle = getSettingString(settings, 'terms_meta_title', pageTitle);
+const metaDescription = getSettingString(settings, 'terms_meta_description', 'Ark Tradingの取引規約。見積、支払、在庫、輸出手配、免責事項に関する基本条件です。');
+const intro = getSettingString(settings, 'terms_intro', 'Ark Tradingとの在庫確認、見積、購入、輸出手配に関する基本条件です。正式な取引は個別の請求書、契約書、または見積条件に従います。');
+const introHtml = renderSiteRichText(intro);
+const sections = getSettingProfileRows(settings, 'terms_sections', [
+  '1. 在庫と価格|在庫状況、価格、仕様は予告なく変更される場合があります。ご注文確定前に最新の在庫状況と価格を必ずご確認ください。',
+  '2. 見積と支払条件|見積書に記載された金額、通貨、支払条件、港渡条件が優先されます。支払確認後に輸出準備、船積み、書類手配を進めます。',
+  '3. 輸出と配送|輸送日程、船会社、通関状況、現地規制により納期は変動する場合があります。輸入国側で必要な登録、税金、認可は買主側の責任となります。',
+  '4. 検査と現状渡し|当社は出荷前確認を行いますが、中古機械・中古車両は現状有姿での販売が基本です。外観差異、経年劣化、使用感については中古品の性質としてご理解ください。',
+  '5. 連絡先|規約に関するお問い合わせは、info@arktrading.co.jp までご連絡ください。',
+]);
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  locale={locale}
+>
+  <section class="bg-brand-blue py-20 border-b border-brand-red">
+    <div class="max-w-5xl mx-auto px-4 text-center">
+      <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-5">{pageTitle}</h1>
+      <div class="text-slate-300 text-lg max-w-3xl mx-auto" set:html={introHtml} />
+    </div>
+  </section>
+
+  <section class="py-16 bg-slate-50">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 space-y-10">
+        {sections.map((section) => (
+          <section>
+            <h2 class="text-2xl font-bold text-slate-900 mb-4">{section.label}</h2>
+            <p class="text-slate-600 leading-8 whitespace-pre-line">{section.value}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

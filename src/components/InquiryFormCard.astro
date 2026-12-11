@@ -1,0 +1,214 @@
+---
+import { Send } from 'lucide-react';
+
+type Locale = 'ja' | 'en';
+type Source = 'contact' | 'product';
+
+interface Props {
+  locale: Locale;
+  productName: string;
+  turnstileSiteKey?: string;
+  title?: string;
+  source?: Source;
+  formId?: string;
+}
+
+const {
+  locale,
+  productName,
+  turnstileSiteKey = '',
+  title,
+  source = 'product',
+  formId = 'product-inquiry',
+} = Astro.props;
+
+const copy = locale === 'ja'
+  ? {
+      title: title ?? 'この商品について問い合わせる',
+      name: 'お名前',
+      company: '会社名',
+      email: 'メールアドレス',
+      phone: '電話番号 / WhatsApp',
+      product: '対象商品',
+      message: 'メッセージ詳細',
+      security: 'セキュリティ確認',
+      submit: 'メッセージを送信する',
+      sending: '送信中...',
+      success: 'お問い合わせを受け付けました。担当者より順次ご連絡いたします。',
+      securityError: 'セキュリティ確認を完了してください。',
+      failed: '送信に失敗しました。もう一度お試しください。',
+      network: 'ネットワークエラーが発生しました。',
+    }
+  : {
+      title: title ?? 'Inquire About This Product',
+      name: 'Name',
+      company: 'Company',
+      email: 'Email Address',
+      phone: 'Phone / WhatsApp',
+      product: 'Subject Product',
+      message: 'Message Details',
+      security: 'Security Check',
+      submit: 'Send Message',
+      sending: 'Sending...',
+      success: 'Message sent successfully. Our team will contact you shortly.',
+      securityError: 'Please complete the security check.',
+      failed: 'Transmission failed. Please try again.',
+      network: 'Network error encountered.',
+    };
+---
+
+<div id={formId} class="bg-white p-8 md:p-12 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50">
+  <h2 class="text-2xl font-bold text-slate-900 mb-8 border-b border-slate-100 pb-4">{copy.title}</h2>
+
+  <form
+    class="space-y-6"
+    data-inquiry-form
+    data-turnstile-enabled={turnstileSiteKey ? 'true' : 'false'}
+    data-locale={locale}
+    data-source={source}
+    data-submit-label={copy.submit}
+    data-sending-label={copy.sending}
+    data-security-error={copy.securityError}
+    data-failed-error={copy.failed}
+    data-network-error={copy.network}
+  >
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-2">{copy.name} <span class="text-brand-red">*</span></label>
+        <input type="text" name="name" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition font-medium" />
+      </div>
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-2">{copy.company}</label>
+        <input type="text" name="company" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition font-medium" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-2">{copy.email} <span class="text-brand-red">*</span></label>
+        <input type="email" name="email" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition font-medium" />
+      </div>
+      <div>
+        <label class="block text-sm font-bold text-slate-700 mb-2">{copy.phone}</label>
+        <input type="tel" name="phone" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition font-medium" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-bold text-slate-700 mb-2">{copy.product}</label>
+      <input type="text" name="product" value={productName} readonly class="w-full px-4 py-3 bg-brand-red/5 border border-brand-red/20 text-brand-red rounded-xl font-bold focus:outline-none" />
+    </div>
+
+    <div>
+      <label class="block text-sm font-bold text-slate-700 mb-2">{copy.message} <span class="text-brand-red">*</span></label>
+      <textarea name="message" rows="5" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition font-medium resize-none"></textarea>
+    </div>
+
+    <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off" />
+
+    {turnstileSiteKey && (
+      <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+        <p class="mb-3 text-sm font-semibold text-slate-700">{copy.security}</p>
+        <div class="cf-turnstile" data-sitekey={turnstileSiteKey}></div>
+      </div>
+    )}
+
+    <button
+      type="submit"
+      data-submit-btn
+      class="w-full bg-brand-red hover:bg-red-700 text-white font-bold text-lg py-4 rounded-xl transition-all shadow-lg shadow-red-900/20 flex items-center justify-center gap-2 group"
+    >
+      <span>{copy.submit}</span>
+      <Send className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+    </button>
+
+    <div data-form-success class="hidden mt-4 p-4 bg-green-50 text-green-700 font-bold rounded-xl border border-green-200 text-center">
+      {copy.success}
+    </div>
+    <div data-form-error class="hidden mt-4 p-4 bg-red-50 text-red-700 font-bold rounded-xl border border-red-200 text-center"></div>
+  </form>
+</div>
+
+<script>
+  import { reportAcceptedInquiry } from '../lib/inquiryConversion';
+  const inquiryForms = document.querySelectorAll<HTMLFormElement>('[data-inquiry-form]');
+
+  inquiryForms.forEach((form) => {
+    if (form.dataset.bound === 'true') return;
+    form.dataset.bound = 'true';
+
+    const submitBtn = form.querySelector<HTMLButtonElement>('[data-submit-btn]');
+    const submitLabel = submitBtn?.querySelector('span');
+    const successMsg = form.querySelector<HTMLElement>('[data-form-success]');
+    const errorMsg = form.querySelector<HTMLElement>('[data-form-error]');
+    const turnstileEnabled = form.dataset.turnstileEnabled === 'true';
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!submitBtn || !submitLabel || submitBtn.disabled) return;
+
+      submitBtn.disabled = true;
+      submitLabel.textContent = form.dataset.sendingLabel || 'Sending...';
+      successMsg?.classList.add('hidden');
+      if (errorMsg) {
+        errorMsg.classList.add('hidden');
+        errorMsg.textContent = '';
+      }
+
+      const formData = new FormData(form);
+      if (turnstileEnabled && !formData.get('cf-turnstile-response')) {
+        submitBtn.disabled = false;
+        submitLabel.textContent = form.dataset.submitLabel || 'Send Message';
+        if (errorMsg) {
+          errorMsg.textContent = form.dataset.securityError || 'Please complete the security check.';
+          errorMsg.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const body = {
+        name: formData.get('name') as string,
+        email: formData.get('email') as string,
+        phone: (formData.get('phone') as string) || undefined,
+        company: (formData.get('company') as string) || undefined,
+        product: (formData.get('product') as string) || undefined,
+        message: formData.get('message') as string,
+        website: (formData.get('website') as string) || undefined,
+        turnstileToken: (formData.get('cf-turnstile-response') as string) || undefined,
+        source: (form.dataset.source as 'contact' | 'product') || 'product',
+        locale: (form.dataset.locale as 'ja' | 'en') || 'ja',
+      };
+
+      try {
+        const res = await fetch('/api/inquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        if (res.ok) {
+          const accepted: unknown = await res.json().catch(() => null);
+          reportAcceptedInquiry(accepted, body.source, body.locale);
+          form.reset();
+          submitBtn.style.display = 'none';
+          successMsg?.classList.remove('hidden');
+        } else {
+          const payload = await res.json().catch(() => null);
+          submitBtn.disabled = false;
+          submitLabel.textContent = form.dataset.submitLabel || 'Send Message';
+          if (errorMsg) {
+            errorMsg.textContent = (payload as any)?.error || (payload as any)?.message || form.dataset.failedError || 'Transmission failed. Please try again.';
+            errorMsg.classList.remove('hidden');
+          }
+        }
+      } catch {
+        submitBtn.disabled = false;
+        submitLabel.textContent = form.dataset.submitLabel || 'Send Message';
+        if (errorMsg) {
+          errorMsg.textContent = form.dataset.networkError || 'Network error encountered.';
+          errorMsg.classList.remove('hidden');
+        }
+      }
+    });
+  });
+</script>

@@ -1,0 +1,66 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getGalleryBySlug } from '../../../lib/gallery';
+import { getSiteMediaUrl } from '../../../lib/siteMedia';
+import { sanitizeHtml, stripHtml } from '../../../lib/sanitize';
+import { formatSiteDate } from '../../../lib/datetime';
+import GalleryLightbox from '../../../components/GalleryLightbox';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug) return Astro.redirect('/en/gallery');
+
+const locale = 'en';
+const album = await getGalleryBySlug(env.DB, slug, locale);
+if (!album) return new Response('Not Found', { status: 404 });
+
+const heroImage = album.coverImage || getSiteMediaUrl('logo');
+const renderedDescription = sanitizeHtml(album.description || album.descriptionJa || '');
+const metaDescription = stripHtml(album.description || album.descriptionJa || album.title);
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=60');
+---
+
+<BaseLayout
+  title={album.title}
+  description={metaDescription}
+  ogImage={heroImage}
+  locale={locale}
+  canonicalPath={`/en/gallery/${album.slug}/`}
+>
+  <section class="relative overflow-hidden bg-slate-950 py-16 sm:py-20">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(210,43,43,0.22),_transparent_42%),linear-gradient(135deg,_rgba(15,23,42,0.98),_rgba(2,6,23,0.96))]"></div>
+    <div class="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <nav class="mb-6 text-sm font-medium text-slate-300">
+        <a href="/en/" class="transition hover:text-white">Home</a>
+        <span class="mx-2 text-slate-500">/</span>
+        <a href="/en/gallery/" class="transition hover:text-white">Gallery</a>
+        <span class="mx-2 text-slate-500">/</span>
+        <span class="text-white">{album.title}</span>
+      </nav>
+
+      <div class="max-w-3xl pt-2">
+        <span class="inline-flex rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1 text-xs font-bold tracking-[0.18em] text-red-200">
+          {formatSiteDate(album.createdAt, 'en-US')}
+        </span>
+        <h1 class="mt-5 text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl">{album.title}</h1>
+      </div>
+    </div>
+  </section>
+
+  {renderedDescription && (
+    <section class="bg-white py-10 sm:py-14">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div class="prose gallery-rich-content max-w-3xl text-base leading-8 text-slate-700" set:html={renderedDescription}></div>
+      </div>
+    </section>
+  )}
+
+  <section class="bg-slate-50 py-14 sm:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <GalleryLightbox client:load images={album.images} title={album.title} />
+    </div>
+  </section>
+</BaseLayout>

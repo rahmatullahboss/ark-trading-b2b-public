@@ -1,0 +1,334 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProductCard from '../../components/ProductCard';
+import { Filter, Search, ChevronDown } from 'lucide-react';
+import { env } from 'cloudflare:workers';
+import { getPaginatedProducts } from '../../lib/db';
+import { normalizeCategoryParam } from '../../lib/productCategories';
+import { getActiveCategories } from '../../lib/categories';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+
+export const prerender = false; // Server-side rendered for dynamic filtering later
+
+const settings = await getSiteSettings(env.DB, 'ja');
+const bgImage = getSettingString(settings, 'inventory_hero_bg_image', '/api/upload/662077504_1428627058576480_3669844752397822430_n.jpg');
+const inventoryMetaTitle = getSettingString(settings, 'inventory_meta_title', 'グローバル在庫 | Ark Trading');
+const inventoryMetaDescription = getSettingString(settings, 'inventory_meta_description', 'Ark Tradingの在庫一覧。日本の中古建機、商用車、乗用車をカテゴリー別に検索し、輸出向け在庫を確認できます。');
+const inventoryHeroTitle = getSettingString(settings, 'inventory_hero_title', '現在の利用可能な在庫');
+const inventoryHeroSubtitle = getSettingString(settings, 'inventory_hero_subtitle', '名古屋ヤードに保管されている検証済みの機械および車両。輸出準備が整っています。');
+
+const url = new URL(Astro.request.url);
+const currentCategory = normalizeCategoryParam(url.searchParams.get('category'));
+const currentBrand = url.searchParams.get('brand') || '';
+const currentSearch = url.searchParams.get('search') || '';
+const hasPaginationQuery = Array.from(url.searchParams.keys()).some((key) => key.startsWith('page_'));
+
+// If filtered, we hide from indexing
+const isFilteredView = Boolean(currentCategory || currentBrand || currentSearch || hasPaginationQuery);
+
+function formatInventoryPrice(price: string | null) {
+  if (!price) return '価格を問い合わせる';
+  const numericPrice = Number(price);
+  return Number.isFinite(numericPrice) ? `¥${numericPrice.toLocaleString()}` : price;
+}
+
+// Fetch products with reasonable limit for SSR performance
+const { data: products } = await getPaginatedProducts(env.DB, {
+  page: 1,
+  limit: 48,
+  category: currentCategory || undefined,
+  brand: currentBrand || undefined,
+  search: currentSearch || undefined,
+});
+const categoryList = await getActiveCategories(env.DB);
+const categoryOrder = categoryList.map((category) => category.slug);
+const categoryLabels = new Map(
+  categoryList.map((category) => [category.slug, `${category.labelJa} (${category.labelEn})`]),
+);
+const getCategoryTitle = (category: string) => categoryLabels.get(category) || category.replace(/_/g, ' ');
+
+const groupedProducts = products.reduce((acc, product) => {
+  const cat = product.category || 'others';
+  if (!acc[cat]) acc[cat] = [];
+  acc[cat].push(product);
+  return acc;
+}, {} as Record<string, typeof products>);
+
+const sortedCategories = Object.keys(groupedProducts).sort((a, b) => {
+  const indexA = categoryOrder.indexOf(a);
+  const indexB = categoryOrder.indexOf(b);
+  return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
+});
+
+function getCategoryPage(category: string) {
+  const value = Number(url.searchParams.get(`page_${category}`));
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 1;
+}
+
+function buildCategoryPageUrl(category: string, page: number) {
+  const nextUrl = new URL(url);
+  if (page > 1) {
+    nextUrl.searchParams.set(`page_${category}`, String(page));
+  } else {
+    nextUrl.searchParams.delete(`page_${category}`);
+  }
+  return `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+}
+
+function getCategoryPageSize(category: string) {
+  return category === 'excavator' ? 8 : 4;
+}
+
+const categorySections = sortedCategories.map((category) => {
+  const items = groupedProducts[category];
+  const pageSize = getCategoryPageSize(category);
+  const totalPages = Math.max(Math.ceil(items.length / pageSize), 1);
+  const currentPage = Math.min(getCategoryPage(category), totalPages);
+  const start = (currentPage - 1) * pageSize;
+  const visibleProducts = items.slice(start, start + pageSize);
+
+  return {
+    category,
+    items,
+    pageSize,
+    totalPages,
+    currentPage,
+    visibleProducts,
+    start,
+    end: Math.min(start + pageSize, items.length),
+  };
+});
+---
+
+<BaseLayout
+  title={inventoryMetaTitle}
+  description={inventoryMetaDescription}
+  locale="ja"
+  canonicalPath="/inventory/"
+  noindex={isFilteredView}
+>
+  
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      "name": "Ark Trading在庫一覧",
+      "description": "日本の中古建機、商用車、乗用車など輸出向け在庫一覧",
+      "itemListElement": products.map((product, index) => ({
+        "@type": "ListItem",
+        "position": index + 1,
+        "url": new URL(`/inventory/${product.urlSlug}/`, Astro.site || 'https://arktrading.co.jp').toString(),
+        "name": product.name_ja || product.name_en
+      }))
+    })} />
+  </Fragment>
+
+  {/* Hero Section */}
+  <div class="bg-slate-900 border-b border-brand-red relative overflow-hidden">
+    <div class="absolute inset-0 opacity-20">
+      <img src={bgImage} alt="Background" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 to-transparent"></div>
+    </div>
+    
+    <div class="max-w-7xl mx-auto px-4 py-20 lg:py-28 relative z-10">
+      <div class="w-16 h-1 bg-brand-red mb-6"></div>
+      <h1 class="text-4xl md:text-6xl font-extrabold text-white mb-6 uppercase tracking-tight">{inventoryHeroTitle}</h1>
+      <p class="text-xl text-slate-300 font-medium max-w-2xl leading-relaxed">
+        {inventoryHeroSubtitle}
+      </p>
+    </div>
+  </div>
+
+  <section class="py-12 bg-slate-50 min-h-screen">
+    <div class="max-w-7xl mx-auto px-4">
+      
+      {/* Top Bar Filters */}
+      <div class="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-200 mb-8 md:mb-12">
+        <div class="flex items-center gap-2 font-bold text-base md:text-lg text-slate-900 mb-3 md:mb-4 pb-2 border-b border-slate-100">
+          <Filter className="w-4 h-4 md:w-5 md:h-5 text-brand-red" /> 在庫を絞り込む
+        </div>
+        <form method="GET" action="/inventory/" class="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-4 items-end">
+          {/* Search */}
+          <div>
+            <label class="block text-[11px] md:text-xs font-bold text-slate-700 mb-1">検索キーワード</label>
+            <div class="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input type="text" name="search" value={currentSearch} placeholder="例：PC200" class="w-full pl-9 pr-4 h-10 md:h-auto py-0 md:py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-red/20 focus:border-brand-red transition" />
+            </div>
+          </div>
+
+          {/* Category */}
+          <div>
+            <label class="block text-[11px] md:text-xs font-bold text-slate-700 mb-1">カテゴリー</label>
+            <div class="relative">
+              <select name="category" class="w-full pl-4 pr-9 h-10 md:h-auto py-0 md:py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-brand-red/20 transition cursor-pointer">
+                <option value="">すべてのカテゴリー</option>
+                {categoryList.map((category) => (
+                  <option value={category.slug} selected={currentCategory === category.slug}>{category.labelJa}</option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Make/Brand */}
+          <div>
+            <label class="block text-[11px] md:text-xs font-bold text-slate-700 mb-1">メーカー</label>
+            <div class="relative">
+              <select name="brand" class="w-full pl-4 pr-9 h-10 md:h-auto py-0 md:py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-brand-red/20 transition cursor-pointer">
+                <option value="">すべてのブランド</option>
+                <option value="Toyota" selected={currentBrand === 'Toyota'}>トヨタ</option>
+                <option value="Komatsu" selected={currentBrand === 'Komatsu'}>コマツ</option>
+                <option value="Hitachi" selected={currentBrand === 'Hitachi'}>日立</option>
+                <option value="Mitsubishi" selected={currentBrand === 'Mitsubishi'}>三菱</option>
+                <option value="Caterpillar" selected={currentBrand === 'Caterpillar'}>キャタピラー</option>
+                <option value="Kubota" selected={currentBrand === 'Kubota'}>クボタ</option>
+                <option value="TCM" selected={currentBrand === 'TCM'}>TCM</option>
+                <option value="Other" selected={currentBrand === 'Other'}>その他</option>
+              </select>
+              <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Submit/Clear */}
+          <div class="flex gap-2 h-10 md:h-[38px]">
+            <button type="submit" class="flex-1 bg-brand-red hover:bg-red-700 text-white font-bold rounded-lg transition shadow-sm text-sm">適用</button>
+            {(currentCategory || currentBrand || currentSearch) && (
+              <a href="/inventory/" class="flex-1 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition text-sm">クリア</a>
+            )}
+          </div>
+        </form>
+      </div>
+
+      {/* Grouped Category Feed */}
+      <div class="space-y-12">
+        {products.length === 0 ? (
+          <div class="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 font-medium">
+            検索条件に一致する商品はありません。
+          </div>
+        ) : (
+          categorySections.map(({ category, items, totalPages, currentPage, visibleProducts, start, end }) => (
+            <section data-inventory-category-section={category}>
+              <div class="flex items-center gap-3 mb-6 pb-2 border-b border-slate-200">
+                <div class="w-1.5 h-6 bg-brand-red rounded-full"></div>
+                <h2 class="text-2xl font-extrabold text-slate-900">{getCategoryTitle(category)}</h2>
+                <span class="bg-blue-100 text-brand-blue px-3 py-0.5 rounded-full text-xs font-bold">{items.length}台</span>
+              </div>
+              
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+                {visibleProducts.map(product => (
+                  <ProductCard product={{
+                    id: product.id,
+                    name: product.name_ja || product.name_en, // Use Japanese name preferred
+                    brand: product.brand,
+                    year: product.year,
+                    mileage: product.operating_hours ? `${product.operating_hours} hrs` : product.mileage ? `${product.mileage} km` : null,
+                    condition: product.condition,
+                    price: formatInventoryPrice(product.price ?? null),
+                    thumbnail: product.thumbnail,
+                    yardName: product.yardName,
+                    status: product.status,
+                    href: `/inventory/${product.urlSlug}/`
+                  }} locale="ja" />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div class="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <p class="text-sm font-medium text-slate-500">
+                    {start + 1}-{end} / {items.length} を表示
+                  </p>
+                  <div class="flex items-center gap-2">
+                    <a
+                      href={buildCategoryPageUrl(category, currentPage - 1)}
+                      class={`inventory-pagination-link px-4 py-2 rounded-lg text-sm font-bold transition ${currentPage === 1 ? 'pointer-events-none bg-slate-100 text-slate-300' : 'bg-white border border-slate-200 text-slate-700 hover:border-brand-red hover:text-brand-red'}`}
+                      data-category-page-link={category}
+                      rel="nofollow"
+                      aria-disabled={currentPage === 1}
+                      tabindex={currentPage === 1 ? -1 : undefined}
+                    >
+                      前へ
+                    </a>
+                    <span class="text-sm font-bold text-slate-500 px-2">
+                      {currentPage} / {totalPages}
+                    </span>
+                    <a
+                      href={buildCategoryPageUrl(category, currentPage + 1)}
+                      class={`inventory-pagination-link px-4 py-2 rounded-lg text-sm font-bold transition ${currentPage === totalPages ? 'pointer-events-none bg-slate-100 text-slate-300' : 'bg-brand-red text-white hover:bg-red-700'}`}
+                      data-category-page-link={category}
+                      rel="nofollow"
+                      aria-disabled={currentPage === totalPages}
+                      tabindex={currentPage === totalPages ? -1 : undefined}
+                    >
+                      次へ
+                    </a>
+                  </div>
+                </div>
+              )}
+            </section>
+          ))
+        )}
+      </div>
+
+    </div>
+  </section>
+  
+</BaseLayout>
+
+<script>
+  let activeRequest: any = null;
+
+  const replaceCategorySection = async (link: any) => {
+    const category = link.getAttribute('data-category-page-link');
+    const currentSection = document.querySelector(`[data-inventory-category-section="${category}"]`);
+    if (!category || !currentSection || activeRequest) return;
+
+    const href = link.getAttribute('href');
+    if (!href) return;
+
+    activeRequest = href;
+    currentSection.setAttribute('aria-busy', 'true');
+    (currentSection as HTMLElement).style.opacity = '0.55';
+    (currentSection as HTMLElement).style.pointerEvents = 'none';
+
+    try {
+      const response = await fetch(href, {
+        headers: {
+          'X-Requested-With': 'inventory-pagination',
+        },
+      });
+      if (!response.ok) throw new Error('Failed to load page');
+
+      const html = await response.text();
+      const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+      const nextSection = nextDocument.querySelector(`[data-inventory-category-section="${category}"]`);
+      if (!nextSection) throw new Error('Missing updated section');
+
+      currentSection.replaceWith(nextSection);
+      window.history.pushState({}, '', href);
+    } catch (error) {
+      console.error(error);
+      window.location.href = href;
+    } finally {
+      activeRequest = null;
+      const restoredSection = document.querySelector(`[data-inventory-category-section="${category}"]`);
+      if (restoredSection) {
+        restoredSection.removeAttribute('aria-busy');
+        (restoredSection as HTMLElement).style.opacity = '';
+        (restoredSection as HTMLElement).style.pointerEvents = '';
+      }
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest('.inventory-pagination-link[data-category-page-link]');
+    if (!link || link.getAttribute('aria-disabled') === 'true') return;
+
+    event.preventDefault();
+    replaceCategorySection(link);
+  });
+
+  window.addEventListener('popstate', () => {
+    window.location.reload();
+  });
+</script>

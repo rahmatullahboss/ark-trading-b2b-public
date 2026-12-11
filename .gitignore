@@ -1,0 +1,64 @@
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+# environment variables
+.env
+.env.production
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/
+
+# Local dev state (wrangler D1/KV snapshots)
+.wrangler/
+
+# Local D1 database files
+local.db
+*.sqlite
+
+# Agent / IDE config (per-developer)
+.brainsync/
+.cursor/
+.windsurfrules
+.agents/rules/
+.agent/skills/auto/
+AGENT.md
+CLAUDE.md
+.agent-mem/
+
+# Auto-generated agent rules (personalized per developer)
+.brainsync/agent-rules.md
+
+# Auto-generated AI agent exclusions
+.cursorrules
+.clineRules
+.gemini/
+.cline/
+
+# WebP build artifacts (intermediate, source for R2 upload)
+webp-output/
+webp-recompressed/
+webp-test/
+webp-final/
+
+# Keep private config and QA artifacts out of public source
+.env.*
+!.env.example
+.dev.vars*
+*.sqlite*
+playwright-report/
+test-results/

@@ -1,0 +1,197 @@
+---
+import { Clock, Globe, Mail, Menu, Phone, X } from 'lucide-react';
+import { useTranslations, useTranslatedPath } from '../i18n/utils';
+import type { ui } from '../i18n/ui';
+import { getSiteMediaUrl } from '../lib/siteMedia';
+import { CONTACT_EMAIL, WHATSAPP_DISPLAY } from '../lib/config';
+import { getWhatsAppUrl } from '../lib/contact';
+
+interface Props {
+  lang?: keyof typeof ui;
+  variant?: 'default' | 'dark';
+}
+
+const { lang = 'ja', variant = 'default' } = Astro.props;
+const t = useTranslations(lang);
+const translatePath = useTranslatedPath(lang);
+const logoUrl = getSiteMediaUrl('logo');
+const whatsappUrl = getWhatsAppUrl('Hello Ark Trading, I have an inquiry.');
+const currentPath = Astro.url.pathname;
+const alternatePath = currentPath.startsWith('/en')
+  ? currentPath.replace(/^\/en/, '') || '/'
+  : `/en${currentPath}`;
+const isDark = variant === 'dark';
+
+const navLinks = [
+  { label: t('nav.home'), path: '/' },
+  { label: t('nav.inventory'), path: '/inventory' },
+  { label: t('nav.services'), path: '/services' },
+  { label: t('nav.about'), path: '/about' },
+  { label: t('nav.news'), path: '/blog' },
+  { label: t('nav.contact'), path: '/contact' },
+];
+---
+
+<header
+  class:list={[
+    'sticky top-0 z-50 w-full border-b backdrop-blur-md shadow-sm',
+    isDark ? 'bg-slate-950 border-slate-800/80' : 'bg-white border-slate-200/80',
+  ]}
+>
+  <div
+    class:list={[
+      'py-2 px-4 sm:px-6 lg:px-8 text-xs font-medium justify-between items-center hidden sm:flex',
+      isDark ? 'bg-slate-900 text-slate-400' : 'bg-brand-blue text-slate-300',
+    ]}
+  >
+    <div class="flex items-center gap-6">
+      <a href={`mailto:${CONTACT_EMAIL}`} class="flex items-center gap-1.5 hover:text-white transition">
+        <Mail className="w-3.5 h-3.5" /> {CONTACT_EMAIL}
+      </a>
+      <a href={whatsappUrl} target="_blank" rel="noreferrer" class="flex items-center gap-1.5 hover:text-white transition">
+        <Phone className="w-3.5 h-3.5" /> {WHATSAPP_DISPLAY} (WhatsApp 24/7)
+      </a>
+    </div>
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-1.5 text-white font-bold tracking-wider">
+        <Clock className="w-4 h-4" />
+        <span data-japan-time>Japan</span>
+      </div>
+      <a
+        href={alternatePath}
+        class="hover:text-white transition-colors flex items-center gap-1.5 font-bold bg-slate-800 px-3 py-1 rounded-full"
+      >
+        <Globe className="w-3.5 h-3.5" /> EN / 日本語
+      </a>
+    </div>
+  </div>
+
+  <div class="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+    <div class="flex h-[72px] items-center justify-between">
+      <div class="flex items-center gap-4 sm:gap-10">
+        <a href={translatePath('/')} class="flex items-center group shrink-0">
+          <img
+            src={logoUrl}
+            alt="Ark Trading LLC"
+            width="600"
+            height="153"
+            decoding="async"
+            class="h-[52px] sm:h-[48px] lg:h-[60px] w-auto max-w-[220px] sm:max-w-none object-contain transition-transform group-hover:scale-105"
+          />
+        </a>
+
+        <nav class:list={['hidden lg:flex items-center gap-7 text-sm font-semibold', isDark ? 'text-slate-300' : 'text-slate-600']}>
+          {navLinks.map((link) => (
+            <a href={translatePath(link.path)} class:list={['transition-colors', isDark ? 'hover:text-white' : 'hover:text-brand-red']}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex items-center gap-4">
+        <a href={translatePath('/inventory')} class="bg-brand-red hover:bg-red-700 text-white px-6 py-2.5 rounded-lg font-bold text-sm transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5">
+          {t('nav.explore')}
+        </a>
+      </div>
+
+      <div class="lg:hidden flex items-center gap-4">
+        <a href={alternatePath} class:list={['font-bold text-sm flex items-center gap-1', isDark ? 'text-slate-300 hover:text-white' : 'text-brand-blue']}>
+          <Globe className="w-4 h-4" /> EN / JP
+        </a>
+        <button
+          type="button"
+          data-menu-button
+          class:list={[
+            'p-2 rounded-md',
+            isDark ? 'text-slate-300 hover:text-white bg-slate-800' : 'text-slate-600 hover:text-brand-blue bg-slate-100',
+          ]}
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+        >
+          <span class="sr-only">Open main menu</span>
+          <Menu data-menu-open-icon className="h-6 w-6" />
+          <X data-menu-close-icon className="hidden h-6 w-6" />
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="mobile-menu"
+    data-mobile-menu
+    class:list={[
+      'hidden lg:hidden absolute top-full left-0 w-full border-b shadow-xl',
+      isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200',
+    ]}
+  >
+    <div class:list={['px-4 py-6 space-y-4 font-semibold', isDark ? 'text-slate-200' : 'text-brand-blue']}>
+      {navLinks.map((link) => (
+        <a
+          href={translatePath(link.path)}
+          class:list={[
+            'block pb-3 border-b',
+            isDark ? 'border-slate-800 hover:text-white' : 'border-slate-100',
+          ]}
+        >
+          {link.label}
+        </a>
+      ))}
+      <div class="pt-4 grid gap-3">
+        <a href={translatePath('/inventory')} class="w-full text-center bg-brand-red text-white py-3 rounded-lg font-bold">
+          {t('nav.view')}
+        </a>
+        <a href={whatsappUrl} target="_blank" rel="noreferrer" class="w-full flex items-center justify-center gap-2 bg-[#25D366] text-white py-3 rounded-lg font-bold">
+          <Phone className="w-5 h-5" /> {t('nav.support')}
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const menuButton = document.querySelector('[data-menu-button]');
+    const mobileMenu = document.querySelector('[data-mobile-menu]');
+    const openIcon = document.querySelector('[data-menu-open-icon]');
+    const closeIcon = document.querySelector('[data-menu-close-icon]');
+    const japanTime = document.querySelector('[data-japan-time]');
+
+    const closeMenu = () => {
+      mobileMenu?.classList.add('hidden');
+      openIcon?.classList.remove('hidden');
+      closeIcon?.classList.add('hidden');
+      menuButton?.setAttribute('aria-expanded', 'false');
+    };
+
+    menuButton?.addEventListener('click', () => {
+      const willOpen = mobileMenu?.classList.contains('hidden') ?? false;
+      mobileMenu?.classList.toggle('hidden', !willOpen);
+      openIcon?.classList.toggle('hidden', willOpen);
+      closeIcon?.classList.toggle('hidden', !willOpen);
+      menuButton.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!menuButton?.contains(event.target) && !mobileMenu?.contains(event.target)) {
+        closeMenu();
+      }
+    });
+
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Tokyo',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    });
+    const updateJapanTime = () => {
+      if (japanTime) {
+        japanTime.textContent = `Japan: ${formatter.format(new Date())} (JST)`;
+      }
+    };
+
+    updateJapanTime();
+    window.setInterval(updateJapanTime, 1000);
+  })();
+</script>

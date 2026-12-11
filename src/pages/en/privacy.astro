@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import { getSettingProfileRows } from '../../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../../lib/siteRichText';
+
+const locale = 'en';
+const settings = await getSiteSettings(env.DB, locale);
+const pageTitle = getSettingString(settings, 'privacy_title', 'Privacy Policy');
+const metaTitle = getSettingString(settings, 'privacy_meta_title', pageTitle);
+const metaDescription = getSettingString(settings, 'privacy_meta_description', 'Ark Trading privacy policy covering inquiry data, transaction data, and website usage information.');
+const intro = getSettingString(settings, 'privacy_intro', 'Ark Trading protects the personal and business information shared with us and uses it only for legitimate inquiry handling, export operations, and service delivery.');
+const introHtml = renderSiteRichText(intro);
+const sections = getSettingProfileRows(settings, 'privacy_sections', [
+  '1. Information We Collect|We may collect names, company names, email addresses, phone numbers, product interests, and message content submitted through our website, email, WhatsApp, or related business communication channels.',
+  '2. How We Use Information|We use submitted information to answer inquiries, prepare quotations, coordinate exports, provide customer support, verify transactions, and improve our service quality.',
+  '3. Third-Party Sharing|We do not sell personal information. Information may be shared only where necessary with logistics providers, customs agents, payment partners, or other service providers directly involved in fulfilling a transaction.',
+  '4. Data Retention and Security|We apply reasonable safeguards to protect stored information from unauthorized access, loss, or misuse. Data is retained only as long as required for legal, operational, or customer service purposes.',
+  '5. Contact|For privacy-related questions, contact info@arktrading.co.jp.',
+]);
+---
+
+<BaseLayout
+  title={metaTitle}
+  description={metaDescription}
+  locale={locale}
+>
+  <section class="bg-brand-blue py-20 border-b border-brand-red">
+    <div class="max-w-5xl mx-auto px-4 text-center">
+      <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-5">{pageTitle}</h1>
+      <div class="text-slate-300 text-lg max-w-3xl mx-auto" set:html={introHtml} />
+    </div>
+  </section>
+
+  <section class="py-16 bg-slate-50">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 md:p-12 space-y-10">
+        {sections.map((section) => (
+          <section>
+            <h2 class="text-2xl font-bold text-slate-900 mb-4">{section.label}</h2>
+            <p class="text-slate-600 leading-8 whitespace-pre-line">{section.value}</p>
+          </section>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

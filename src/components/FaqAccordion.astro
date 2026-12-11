@@ -1,0 +1,21 @@
+---
+type Faq = { question: string; answer: string };
+const { faqs, locale = 'en' } = Astro.props as { faqs: Faq[]; locale?: 'ja' | 'en' };
+const questionLabel = locale === 'ja' ? '質問' : 'Q';
+---
+
+{faqs.length > 0 && (
+  <div class="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+    {faqs.map((f) => (
+      <details class="group">
+        <summary class="flex cursor-pointer items-start justify-between gap-4 px-6 py-4 text-left text-base font-semibold text-slate-900">
+          <span>{f.question}</span>
+          <span class="text-2xl text-slate-400 transition group-open:rotate-45">+</span>
+        </summary>
+        <div class="px-6 pb-5 text-sm leading-7 text-slate-600">
+          {f.answer}
+        </div>
+      </details>
+    ))}
+  </div>
+)}

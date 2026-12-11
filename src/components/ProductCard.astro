@@ -1,0 +1,217 @@
+---
+import { t, getCategoryLabel, type Locale } from '../i18n/utils';
+import { getProductStatusBadge } from '../lib/productBadge';
+
+interface Props {
+  slug: string;
+  urlSlug?: string;
+  name: string;
+  nameJa: string;
+  category: string;
+  categoryLabel?: string;
+  brand: string;
+  model: string;
+  year?: string;
+  thumbnail?: string;
+  status: string;
+  locale: Locale;
+}
+
+const {
+  slug,
+  urlSlug,
+  name,
+  nameJa,
+  category,
+  categoryLabel: categoryLabelOverride,
+  brand,
+  model,
+  year,
+  thumbnail,
+  status = 'in_stock',
+  locale,
+} = Astro.props;
+const displayName = locale === 'ja' ? nameJa : name;
+const canonicalSlug = urlSlug || slug;
+const productUrl = locale === 'ja' ? `/inventory/${canonicalSlug}/` : `/en/inventory/${canonicalSlug}/`;
+const categoryLabel = categoryLabelOverride || getCategoryLabel(locale, category);
+const badgeClass = `badge badge-${category.replace(/_/g, '-')}`;
+const statusBadge = getProductStatusBadge(status, locale);
+---
+
+<article class="product-card" data-category={category}>
+  <a href={productUrl} class="product-card-link">
+    <div class="product-card-image">
+      {thumbnail ? (
+        <img src={thumbnail} alt={displayName} loading="lazy" />
+      ) : (
+        <div class="product-card-placeholder">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+      )}
+      <div 
+        class="status-ribbon"
+        style={`background-color: ${statusBadge.ribbonColor}; min-width: ${statusBadge.ribbonMinWidth};`}
+      >
+        {statusBadge.label}
+      </div>
+    </div>
+
+    <div class="product-card-body">
+      <div class="product-card-meta">
+        <span class={badgeClass}>{categoryLabel}</span>
+      </div>
+      <h3 class="product-card-name">{displayName}</h3>
+      <p class="product-card-info">
+        {brand} · {model}
+        {year && ` · ${year}`}
+      </p>
+    </div>
+
+    <div class="product-card-footer">
+      <span class="product-card-cta">{t(locale, 'products.inquire')} →</span>
+    </div>
+  </a>
+</article>
+
+<style>
+.product-card {
+  background: var(--color-white);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+}
+.product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--color-accent);
+}
+
+.product-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  height: 100%;
+}
+
+.product-card-image {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--color-light);
+}
+.product-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-slow);
+}
+.product-card:hover .product-card-image img {
+  transform: scale(1.05);
+}
+.product-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-light);
+}
+
+.product-card-body {
+  padding: var(--space-4);
+}
+
+.product-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.status-ribbon {
+  position: absolute;
+  top: 20px;
+  right: -32px;
+  color: white;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 4px 40px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  transform: rotate(45deg);
+  z-index: 10;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.product-card-name {
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1.3;
+  margin-bottom: var(--space-1);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-card-info {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.product-card-footer {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.product-card-cta {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+  transition: letter-spacing var(--transition-fast);
+}
+.product-card:hover .product-card-cta {
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 640px) {
+  .product-card-body {
+    padding: var(--space-3);
+  }
+
+  .product-card-meta {
+    margin-bottom: var(--space-1);
+  }
+
+  .product-card-name {
+    font-size: var(--font-size-sm);
+    margin-bottom: 0;
+  }
+
+  .product-card-info {
+    display: none;
+  }
+
+  .product-card-footer {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .product-card-cta {
+    font-size: 12px;
+  }
+
+  .status-ribbon {
+    top: 14px;
+    right: -38px;
+    padding: 3px 44px;
+    font-size: 9px;
+  }
+}
+</style>

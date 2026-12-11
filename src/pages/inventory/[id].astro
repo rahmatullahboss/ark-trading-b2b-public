@@ -1,0 +1,519 @@
+---
+import { inventoryConditionText } from '../../lib/inventoryCondition';
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { Camera, MapPin, Phone, Info, ChevronLeft, ChevronRight } from 'lucide-react';
+import ProductSchema from '../../components/ProductSchema.astro';
+import BreadcrumbSchema from '../../components/BreadcrumbSchema.astro';
+import FAQSchema from '../../components/FAQSchema.astro';
+import { getWhatsAppUrl } from '../../lib/contact';
+import { getProductBySlug, getProductByUrlSlug, getProductUrlSlugById, getPaginatedProducts } from '../../lib/db';
+import { getCategoryContent } from '../../lib/categoryContent';
+import { getSiteMediaUrl } from '../../lib/siteMedia';
+import { SITE_DOMAIN } from '../../lib/config';
+import { getDynamicOverrideBlocks, getDynamicOverrideBySlug } from '../../lib/dynamicPageOverrides';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import { getProductStatusBadge } from '../../lib/productBadge';
+import { inventoryMetaDescription } from '../../lib/seo';
+
+export const prerender = false; // SSR route to handle dynamic IDs
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/inventory');
+const settings = await getSiteSettings(env.DB, 'ja');
+
+// A bare UUID (e.g. /inventory/8ce9253c-7ba4-4299-bccf-4614471114b1/) is the
+// legacy URL format.  Redirect to the SEO-friendly slug so existing
+// search-engine links continue to work and any new internal links can use
+// the readable path.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+if (UUID_RE.test(id)) {
+  const newSlug = await getProductUrlSlugById(env.DB, id);
+  if (newSlug && newSlug !== id) {
+    return Astro.redirect(`/inventory/${newSlug}/`, 301);
+  }
+}
+
+// --- Check if this is a category slug first (fixes route collision) ---
+const categoryContent = getCategoryContent(id);
+
+if (categoryContent) {
+  const categoryOverridesRaw = getSettingString(settings, 'category_page_overrides', '');
+  const categoryOverrides = getDynamicOverrideBySlug(categoryContent.slug, categoryOverridesRaw);
+  const categoryFaq = getDynamicOverrideBlocks(categoryContent.slug, categoryOverridesRaw, 'faq')
+    .map(([question, answer]) => ({ question, answer }))
+    .filter((item) => item.question && item.answer);
+  const categoryTips = getDynamicOverrideBlocks(categoryContent.slug, categoryOverridesRaw, 'buying_tip')
+    .map(([value]) => value)
+    .filter(Boolean);
+  const categoryTopBrands = getDynamicOverrideBlocks(categoryContent.slug, categoryOverridesRaw, 'top_brand')
+    .map(([value]) => value)
+    .filter(Boolean);
+  const categoryRelated = getDynamicOverrideBlocks(categoryContent.slug, categoryOverridesRaw, 'related_category')
+    .map(([value]) => value)
+    .filter(Boolean);
+  // Fetch products for this category
+  const { data: catProducts, pagination: catPagination } = await getPaginatedProducts(env.DB, {
+    category: categoryContent.dbCategory,
+    limit: 24,
+    page: 1,
+  });
+
+  const catInStockCount = catPagination.inStockTotal;
+  const catContactUrl = `/contact?category=${encodeURIComponent(categoryContent.nameJa)}`;
+  const catWhatsappUrl = getWhatsAppUrl(`${categoryContent.nameJa}について問い合わせたいです`);
+
+  const itemListSchema = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": categoryContent.nameJa,
+    "numberOfItems": catPagination.total,
+    "itemListElement": catProducts.slice(0, 10).map((p: any, i: number) => ({
+      "@type": "ListItem",
+      "position": i + 1,
+      "name": p.nameJa || p.name,
+      "url": `${SITE_DOMAIN}/inventory/${p.urlSlug}/`,
+    })),
+  };
+
+  Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=300');
+
+  var catData = {
+    products: catProducts,
+    pagination: catPagination,
+    inStockCount: catInStockCount,
+    contactUrl: catContactUrl,
+    whatsappUrl: catWhatsappUrl,
+    itemListSchema,
+    overrides: categoryOverrides,
+    faqItems: categoryFaq.length > 0 ? categoryFaq : categoryContent.faqJa,
+    buyingTips: categoryTips.length > 0 ? categoryTips : categoryContent.buyingTipsJa,
+    topBrands: categoryTopBrands.length > 0 ? categoryTopBrands : categoryContent.topBrands,
+    relatedCategories: categoryRelated.length > 0 ? categoryRelated : categoryContent.relatedCategories,
+    heroBgImage: getSettingString(settings, 'category_hero_bg_image', getSiteMediaUrl('heroBg')),
+  };
+}
+
+// --- Otherwise, load product detail ---
+let product = null;
+if (!categoryContent) {
+  // Try the SEO url_slug first; if that misses, fall back to the legacy
+  // UUID lookup so older links still resolve (then redirect above kicks in
+  // for true bare-UUID requests).
+  product = await getProductByUrlSlug(env.DB, id);
+  if (!product) {
+    product = await getProductBySlug(env.DB, id);
+  }
+  Astro.response.headers.set('Cache-Control', 'no-store');
+
+  if (!product) {
+    return new Response('Not Found', { status: 404 });
+  }
+}
+
+// Product-specific variables (only used when not category page)
+const name = product ? (product.nameJa || product.name) : '';
+const whatsappUrl = product ? getWhatsAppUrl(`こんにちは、${name} (Ref: ${product.refNumber}) について問い合わせたいです。`) : '';
+const allImages = product ? [product.thumbnail, ...(product.images || [])].filter(Boolean) : [];
+const numericPrice = product?.price ? Number(product.price) : Number.NaN;
+const priceDisplay = Number.isFinite(numericPrice) ? `¥${numericPrice.toLocaleString()}` : (product?.price || 'Ask For Price');
+const inquiryPath = product ? `/contact?product=${encodeURIComponent(`${name} (${product.brand || ''} ${product.model || ''})`.replace(/\s+\)/g, ')').trim())}` : '';
+const productStatusBadge = product ? getProductStatusBadge(product.status || 'in_stock', 'ja') : null;
+---
+
+{categoryContent ? (
+  <!-- ========== CATEGORY LANDING PAGE ========== -->
+  <BaseLayout
+    title={catData!.overrides.meta_title || categoryContent.titleJa}
+    description={catData!.overrides.meta_description || categoryContent.metaDescJa}
+    locale="ja"
+    canonicalPath={`/inventory/${categoryContent.slug}/`}
+  >
+    <BreadcrumbSchema slot="head" items={[
+      { name: 'ホーム', path: '/' },
+      { name: '在庫一覧', path: '/inventory/' },
+      { name: categoryContent.nameJa, path: `/inventory/${categoryContent.slug}/` },
+    ]} />
+    <FAQSchema slot="head" items={catData!.faqItems} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(catData!.itemListSchema)} />
+
+    {/* Hero Section with Photo Overlay */}
+    <section class="relative overflow-hidden bg-slate-900 border-b border-brand-red">
+      <div class="absolute inset-0 opacity-20">
+        <img src={catData!.heroBgImage} alt="Background" class="w-full h-full object-cover" />
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/90 to-transparent"></div>
+      </div>
+      <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+        <nav class="mb-6 text-sm font-medium text-slate-400">
+          <a href="/" class="hover:text-white transition">ホーム</a>
+          <span class="mx-2 text-slate-600">/</span>
+          <a href="/inventory/" class="hover:text-white transition">在庫一覧</a>
+          <span class="mx-2 text-slate-600">/</span>
+          <span class="text-white">{categoryContent.nameJa}</span>
+        </nav>
+        <div class="grid lg:grid-cols-2 gap-12 items-center">
+          <div>
+            <div class="w-16 h-1 bg-brand-red mb-6"></div>
+            <div class="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 mb-6">
+              <span class="text-xs font-bold tracking-[0.18em] text-red-200 uppercase">
+                {catData!.overrides.badge || `在庫あり ${catData!.inStockCount}台・掲載 ${catData!.pagination.total}台`}
+              </span>
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black text-white leading-tight tracking-tight mb-6">
+              {catData!.overrides.title_prefix || `中古${categoryContent.nameJa}`}<br />
+              <span class="text-brand-red">{catData!.overrides.title_highlight || '日本から直接輸出'}</span>
+            </h1>
+            <p class="text-lg text-slate-300 leading-relaxed max-w-2xl mb-8">{catData!.overrides.hero_description || categoryContent.heroDescJa}</p>
+            <div class="flex flex-wrap gap-4">
+              <a href={catData!.contactUrl} class="inline-flex items-center gap-2 rounded-xl bg-brand-red hover:bg-red-700 text-white font-bold px-8 py-4 transition shadow-lg shadow-red-900/30">{catData!.overrides.quote_label || '見積もりを依頼する →'}</a>
+              <a href={catData!.whatsappUrl} target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-green-600 text-white font-bold px-8 py-4 transition shadow-lg">{catData!.overrides.whatsapp_label || 'WhatsApp'}</a>
+            </div>
+          </div>
+          <div class="hidden lg:block">
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 text-center">
+                <p class="text-3xl font-black text-white">{catData!.pagination.total}</p>
+                <p class="text-sm font-medium text-slate-400 mt-1">{catData!.overrides.total_units_label || '掲載台数'}</p>
+              </div>
+              <div class="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 text-center">
+                <p class="text-3xl font-black text-green-400">{catData!.inStockCount}</p>
+                <p class="text-sm font-medium text-slate-400 mt-1">{catData!.overrides.ready_to_ship_label || '在庫あり'}</p>
+              </div>
+              <div class="col-span-2 bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6">
+                <p class="text-sm font-bold text-red-300 uppercase tracking-wider mb-2">{catData!.overrides.top_brands_label || '取扱いブランド'}</p>
+                <div class="flex flex-wrap gap-2">
+                  {catData!.topBrands.map(brand => (
+                    <span class="text-sm font-bold text-white bg-white/10 px-3 py-1 rounded-full">{brand}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {/* Products Grid */}
+    <section class="py-16 bg-slate-50">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <h2 class="text-3xl font-black text-slate-900 mb-10">{catData!.overrides.products_title || `${categoryContent.nameJa}の掲載一覧`} <span class="text-red-600">({catData!.pagination.total})</span></h2>
+        {catData!.products.length > 0 ? (
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {catData!.products.map((p: any) => (
+              <a href={`/inventory/${p.urlSlug}/`} class="group block bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-slate-300 transition-all overflow-hidden">
+                <div class="aspect-[4/3] bg-slate-100 overflow-hidden relative">
+                  {p.thumbnail ? (<img src={p.thumbnail} alt={p.nameJa || p.name} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />) : (<div class="w-full h-full flex items-center justify-center text-slate-400 bg-gradient-to-br from-slate-100 to-slate-200"><span class="text-sm font-semibold">画像準備中</span></div>)}
+                  {['sold_out', 'coming_soon'].includes(p.status) && (
+                    <div class={`absolute top-2 right-2 ${getProductStatusBadge(p.status, 'ja').cardBgClass} text-white text-xs font-bold px-2 py-1 rounded`}>
+                      {getProductStatusBadge(p.status, 'ja').label}
+                    </div>
+                  )}
+                  {p.status === 'new' && (<div class="absolute top-2 left-2 bg-green-600 text-white text-xs font-bold px-2 py-1 rounded">NEW</div>)}
+                </div>
+                <div class="p-4">
+                  <p class="text-xs font-bold text-slate-400 mb-1">{p.brand} {p.model}</p>
+                  <h3 class="text-sm font-bold text-slate-900 group-hover:text-red-600 transition line-clamp-2 mb-2">{p.nameJa || p.name}</h3>
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">{p.year && `${p.year}年`}{p.operatingHours && ` · ${p.operatingHours}h`}</span>
+                    {p.price && p.price !== 'Ask for Price' ? (<span class="text-sm font-bold text-red-600">¥{Number(p.price).toLocaleString()}</span>) : (<span class="text-xs font-semibold text-slate-500">価格を問い合わせる</span>)}
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div class="text-center py-20 bg-white rounded-2xl border border-slate-200">
+            <p class="text-lg font-semibold text-slate-500 mb-4">{catData!.overrides.empty_title || `現在、${categoryContent.nameJa}の在庫がありません`}</p>
+            <a href={catData!.contactUrl} class="inline-flex items-center gap-2 rounded-xl bg-red-600 text-white font-bold px-6 py-3">{catData!.overrides.empty_cta_label || '入荷をリクエスト →'}</a>
+          </div>
+        )}
+      </div>
+    </section>
+
+    {/* Why Japanese */}
+    <section class="py-16 bg-white border-t border-slate-200">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <h2 class="text-3xl font-black text-slate-900 mb-6">{catData!.overrides.why_title || `なぜ日本の中古${categoryContent.nameJa}を選ぶのか？`}</h2>
+        <p class="text-lg text-slate-600 leading-relaxed mb-10">{catData!.overrides.why_text || categoryContent.whyJapanJa}</p>
+        <h3 class="text-xl font-bold text-slate-900 mb-4">{catData!.overrides.tips_title || '購入時のチェックポイント'}</h3>
+        <ul class="space-y-3">
+          {catData!.buyingTips.map(tip => (
+            <li class="flex items-start gap-3 text-slate-700">
+              <svg class="w-5 h-5 text-green-600 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              <span class="font-medium">{tip}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    {/* FAQ */}
+    {catData!.faqItems.length > 0 && (
+      <section class="py-16 bg-slate-50 border-t border-slate-200">
+        <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <h2 class="text-3xl font-black text-slate-900 mb-10">{catData!.overrides.faq_title || `中古${categoryContent.nameJa}のよくある質問`}</h2>
+          <div class="space-y-4">
+            {catData!.faqItems.map(faq => (
+              <details class="group bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <summary class="flex items-center justify-between px-6 py-5 cursor-pointer font-bold text-slate-900 hover:bg-slate-50 transition">
+                  <span>{faq.question}</span>
+                  <svg class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </summary>
+                <div class="px-6 pb-5 text-slate-600 leading-relaxed">{faq.answer}</div>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* Related */}
+    {catData!.relatedCategories.length > 0 && (
+      <section class="py-16 bg-white border-t border-slate-200">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <h2 class="text-2xl font-black text-slate-900 mb-6">{catData!.overrides.related_title || '関連カテゴリー'}</h2>
+          <div class="flex flex-wrap gap-3">
+            {catData!.relatedCategories.map(slug => {
+              const related = getCategoryContent(slug);
+              return related && (
+                <a href={`/inventory/${slug}/`} class="inline-flex rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 font-bold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition">{related.nameJa}</a>
+              );
+            })}
+            <a href="/inventory/" class="inline-flex rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 font-bold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition">{catData!.overrides.view_all_label || '全在庫を見る →'}</a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    {/* CTA */}
+    <section class="bg-red-600 py-16">
+      <div class="mx-auto max-w-4xl px-4 text-center">
+        <h2 class="text-3xl font-black text-white mb-4">{catData!.overrides.cta_title || `お探しの${categoryContent.nameJa}が見つかりませんか？`}</h2>
+        <p class="text-lg text-red-100 font-medium mb-8">{catData!.overrides.cta_description || '日本のオークションから特定の機材をお探しすることも可能です。お気軽にお問い合わせください。'}</p>
+        <a href={catData!.contactUrl} class="inline-flex bg-white text-red-600 font-bold px-10 py-4 rounded-xl hover:bg-slate-50 transition shadow-xl text-lg">{catData!.overrides.cta_label || 'お問い合わせ →'}</a>
+      </div>
+    </section>
+  </BaseLayout>
+) : product ? (
+  <!-- ========== PRODUCT DETAIL PAGE ========== -->
+  <BaseLayout
+    title={`${name} | Ark Trading`}
+    description={inventoryMetaDescription(name, product, "ja")}
+    ogImage={product.thumbnail}
+    locale="ja"
+    canonicalPath={`/inventory/${product.urlSlug}/`}
+    ogType="product"
+    modifiedTime={product.createdAt}
+  >
+    <ProductSchema slot="head" product={product} image={product.thumbnail} locale="ja" />
+    <BreadcrumbSchema slot="head" items={[
+      { name: 'ホーム', path: '/' },
+      { name: '在庫一覧', path: '/inventory/' },
+      { name, path: `/inventory/${product.urlSlug}/` },
+    ]} />
+
+    {/* Breadcrumb */}
+    <div class="bg-slate-900 border-b border-slate-800 py-4">
+      <div class="max-w-7xl mx-auto px-4 text-xs font-medium text-slate-400 flex items-center gap-2">
+        <a href="/" class="hover:text-white transition">ホーム</a>
+        <span>/</span>
+        <a href="/inventory/" class="hover:text-white transition">在庫一覧</a>
+        <span>/</span>
+        <span class="text-brand-red">Ref: {product.refNumber}</span>
+      </div>
+    </div>
+
+    <section class="py-10 bg-slate-50 min-h-screen">
+      <div class="max-w-7xl mx-auto px-4">
+        
+        {/* Title Block */}
+        <div class="mb-8">
+          <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight mb-2">{name}</h1>
+          <div class="flex flex-wrap items-center gap-4 text-sm font-semibold text-slate-500">
+            <span class="bg-slate-200 px-2 py-1 rounded text-slate-700">Ref: {product.refNumber}</span>
+            <span class="flex items-center gap-1"><MapPin className="w-4 h-4"/> {product.yardName || 'Unknown Yard'}</span>
+            <span class={`${productStatusBadge!.detailClass} px-2 py-1 rounded`}>{productStatusBadge!.label}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+          
+          {/* Left Column: Media & Specs */}
+          <div class="lg:col-span-2 space-y-10">
+            
+            {/* Main Gallery */}
+            <div class="space-y-4">
+              <div class="w-full bg-slate-100/50 rounded-2xl overflow-hidden relative border border-slate-200 flex items-center justify-center group">
+                <img id="main-gallery-image" src={allImages[0] || "https://images.unsplash.com/photo-1579922226027-2c93d9ed0ab4?q=80&w=1200&auto=format&fit=crop"} class="w-full h-auto max-h-[600px] object-contain transition-opacity duration-300" alt={name} />
+                <div class="absolute bottom-4 left-4 bg-slate-900/80 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 pointer-events-none">
+                  <Camera className="w-4 h-4" /> <span id="gallery-count">1</span> / {allImages.length || 1} 写真
+                </div>
+                
+                {allImages.length > 1 && (
+                  <>
+                    <button type="button" id="gallery-prev" class="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-slate-800 p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all focus:opacity-100 hover:scale-110 border border-slate-200" aria-label="Previous image">
+                      <ChevronLeft className="w-6 h-6" />
+                    </button>
+                    <button type="button" id="gallery-next" class="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-slate-800 p-2 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-all focus:opacity-100 hover:scale-110 border border-slate-200" aria-label="Next image">
+                      <ChevronRight className="w-6 h-6" />
+                    </button>
+                  </>
+                )}
+              </div>
+              
+              {/* Thumbnails */}
+              {allImages.length > 1 && (
+                <div class="grid grid-cols-5 gap-4">
+                  {allImages.map((img, i: number) => (
+                    <button type="button" class={`gallery-thumb aspect-video bg-slate-200 rounded-lg overflow-hidden cursor-pointer hover:opacity-80 transition border-2 ${i === 0 ? 'border-brand-red opacity-100' : 'border-transparent opacity-70'}`} data-src={img} data-index={i + 1}>
+                      <img src={img} class="w-full h-full object-cover" alt={`Thumb ${i + 1}`} loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Specifications Matrix */}
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center gap-2 font-bold text-lg text-slate-900">
+                <Info className="w-5 h-5 text-brand-red" /> 技術仕様
+              </div>
+              <div class="divide-y divide-slate-100 text-sm">
+                <div class="flex px-6 py-4 hover:bg-slate-50">
+                  <div class="w-1/3 text-slate-500 font-semibold">メーカー/ブランド</div>
+                  <div class="w-2/3 text-slate-900 font-bold">{product.brand || 'N/A'}</div>
+                </div>
+                <div class="flex px-6 py-4 bg-slate-50/50 hover:bg-slate-50">
+                  <div class="w-1/3 text-slate-500 font-semibold">モデル</div>
+                  <div class="w-2/3 text-slate-900 font-bold">{product.model || 'N/A'}</div>
+                </div>
+                {product.year && (
+                  <div class="flex px-6 py-4 hover:bg-slate-50">
+                    <div class="w-1/3 text-slate-500 font-semibold">製造年</div>
+                    <div class="w-2/3 text-slate-900 font-bold">{product.year}</div>
+                  </div>
+                )}
+                {(product.operatingHours || product.mileage) && (
+                  <div class="flex px-6 py-4 bg-slate-50/50 hover:bg-slate-50">
+                    <div class="w-1/3 text-slate-500 font-semibold">稼働時間 / 走行距離</div>
+                    <div class="w-2/3 text-slate-900 font-bold">
+                      {product.operatingHours ? `${product.operatingHours} hrs` : `${product.mileage || ''} km`}
+                    </div>
+                  </div>
+                )}
+                {product.weight && (
+                  <div class="flex px-6 py-4 hover:bg-slate-50">
+                    <div class="w-1/3 text-slate-500 font-semibold">重量</div>
+                    <div class="w-2/3 text-slate-900 font-bold">{product.weight}</div>
+                  </div>
+                )}
+                <div class="flex px-6 py-4 bg-slate-50/50 hover:bg-slate-50">
+                  <div class="w-1/3 text-slate-500 font-semibold">コンディション</div>
+                  <div class="w-2/3 text-slate-900 font-medium">
+                    {inventoryConditionText(product.condition, 'ja')}
+                  </div>
+                </div>
+                {product.serialNumber && (
+                  <div class="flex px-6 py-4 hover:bg-slate-50">
+                    <div class="w-1/3 text-slate-500 font-semibold">シリアル番号</div>
+                    <div class="w-2/3 text-slate-900 font-bold font-mono text-xs">{product.serialNumber}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+          </div>
+
+          {/* Right Column: Sticky Conversion Catch */}
+          <div class="lg:col-span-1">
+            <div class="bg-white rounded-2xl border border-brand-red shadow-xl shadow-red-900/5 sticky top-24 overflow-hidden">
+              <div class="bg-brand-blue text-center py-6">
+                <p class="text-brand-red font-extrabold text-sm uppercase tracking-widest mb-1">直接輸出価格</p>
+                <h2 class="text-white text-3xl font-extrabold">{priceDisplay}</h2>
+              </div>
+              
+              <div class="p-6 space-y-6">
+                <p class="text-sm text-slate-500 font-medium text-center leading-relaxed">
+                  名古屋オフィスに直接お問い合わせください。ご指定の港への配送料を含む最終価格をご提示いたします。
+                </p>
+
+                <div class="space-y-3">
+                  <a href={whatsappUrl} target="_blank" class="w-full flex items-center justify-center gap-2 bg-[#25D366] hover:bg-green-600 text-white font-bold py-4 rounded-xl transition shadow-md shadow-green-900/20">
+                    <Phone className="w-5 h-5"/> WhatsAppでお問い合わせ
+                  </a>
+                  
+                  
+                  <a href={inquiryPath} rel="nofollow" class="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-4 rounded-xl transition">
+                    お問い合わせフォームへ
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <script>
+      // Gallery Logic
+      const thumbs = document.querySelectorAll('.gallery-thumb');
+      const mainImg = document.getElementById('main-gallery-image') as HTMLImageElement;
+      const countDisplay = document.getElementById('gallery-count');
+      const prevBtn = document.getElementById('gallery-prev');
+      const nextBtn = document.getElementById('gallery-next');
+      
+      let currentIndex = 0;
+
+      function updateMainImage(index: number) {
+         if (index < 0 || index >= thumbs.length) return;
+         currentIndex = index;
+         const btn = thumbs[index] as HTMLElement;
+         const src = btn.dataset.src;
+         const displayIndex = btn.dataset.index;
+         
+         if (src && mainImg) {
+            mainImg.style.opacity = '0.5';
+            setTimeout(() => {
+              mainImg.src = src;
+              mainImg.style.opacity = '1';
+            }, 150);
+         }
+         
+         if (countDisplay && displayIndex) {
+            countDisplay.textContent = displayIndex;
+         }
+
+         // update active classes
+         thumbs.forEach((t) => {
+           t.classList.remove('border-brand-red', 'opacity-100');
+           t.classList.add('border-transparent', 'opacity-70');
+         });
+         btn.classList.remove('border-transparent', 'opacity-70');
+         btn.classList.add('border-brand-red', 'opacity-100');
+      }
+
+      thumbs.forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+           updateMainImage(idx);
+        });
+      });
+
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+          let newIndex = currentIndex - 1;
+          if (newIndex < 0) newIndex = thumbs.length - 1;
+          updateMainImage(newIndex);
+        });
+      }
+
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          let newIndex = currentIndex + 1;
+          if (newIndex >= thumbs.length) newIndex = 0;
+          updateMainImage(newIndex);
+        });
+      }
+    </script>
+  </BaseLayout>
+) : null}

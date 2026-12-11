@@ -1,0 +1,211 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import BreadcrumbSchema from '../../../components/BreadcrumbSchema.astro';
+import FAQSchema from '../../../components/FAQSchema.astro';
+import { getExportCountry } from '../../../lib/exportContent';
+import { getCategoryContent } from '../../../lib/categoryContent';
+import { getWhatsAppUrl } from '../../../lib/contact';
+import { getSiteMediaUrl } from '../../../lib/siteMedia';
+import { getDynamicOverrideBlocks, getDynamicOverrideBySlug } from '../../../lib/dynamicPageOverrides';
+import { getSettingString, getSiteSettings } from '../../../lib/siteSettings';
+
+export const prerender = false;
+
+const { country } = Astro.params;
+if (!country) return Astro.redirect('/');
+
+const content = getExportCountry(country);
+if (!content) return new Response('Not Found', { status: 404 });
+
+const locale = 'ja';
+const settings = await getSiteSettings(env.DB, locale);
+const exportOverridesRaw = getSettingString(settings, 'export_page_overrides', '');
+const exportOverrides = getDynamicOverrideBySlug(content.slug, exportOverridesRaw);
+const exportFaq = getDynamicOverrideBlocks(content.slug, exportOverridesRaw, 'faq')
+  .map(([question, answer]) => ({ question, answer }))
+  .filter((item) => item.question && item.answer);
+const exportRegulations = getDynamicOverrideBlocks(content.slug, exportOverridesRaw, 'import_regulation')
+  .map(([text]) => text)
+  .filter(Boolean);
+const exportCategories = getDynamicOverrideBlocks(content.slug, exportOverridesRaw, 'popular_category')
+  .map(([slug]) => slug)
+  .filter(Boolean);
+const faqItems = exportFaq.length > 0 ? exportFaq : content.faqJa;
+const importRegulations = exportRegulations.length > 0 ? exportRegulations : content.importRegulationsJa;
+const popularCategories = exportCategories.length > 0 ? exportCategories : content.popularCategories;
+const heroBgImage = getSettingString(settings, 'export_hero_bg_image', getSiteMediaUrl('featureShipping'));
+const pageTitle = exportOverrides.meta_title || content.titleJa;
+const pageDescription = exportOverrides.meta_description || content.metaDescJa;
+const heroBadge = exportOverrides.badge || `${content.flagEmoji} ${content.nameJa}向け輸出`;
+const heroTitlePrefix = exportOverrides.title_prefix || `日本から${content.nameJa}への`;
+const heroTitleHighlight = exportOverrides.title_highlight || '中古重機・車両輸出';
+const heroDescription = exportOverrides.hero_description || content.heroDescJa;
+const quoteLabel = exportOverrides.quote_label || '見積もりを依頼する →';
+const whatsappLabel = exportOverrides.whatsapp_label || 'WhatsApp';
+const transitDays = exportOverrides.transit_days || content.transitDays;
+const portOfEntry = exportOverrides.port_of_entry || content.portOfEntry;
+const shippingLabel = exportOverrides.shipping_label || '名古屋港からの輸送時間';
+const portLabel = exportOverrides.port_label || '到着港';
+const methodLabel = exportOverrides.methods_label || '輸送方法';
+const shippingSectionTitle = exportOverrides.shipping_section_title || '輸送情報';
+const shippingInfo = exportOverrides.shipping_info || content.shippingInfoJa;
+const regulationsSectionTitle = exportOverrides.regulations_section_title || '輸入規制・関税';
+const categoriesSectionTitle = exportOverrides.categories_section_title || `${content.nameJa}で人気の機材カテゴリー`;
+const faqSectionTitle = exportOverrides.faq_section_title || `${content.nameJa}への輸出 — よくある質問`;
+const ctaTitle = exportOverrides.cta_title || `${content.nameJa}向けのお見積もり`;
+const ctaDescription = exportOverrides.cta_description || `名古屋から${portOfEntry}までの輸送費込みのお見積もりをお出しします。お気軽にお問い合わせください。`;
+const ctaLabel = exportOverrides.cta_label || 'お問い合わせ →';
+const contactUrl = `/contact?country=${encodeURIComponent(content.nameJa)}`;
+const whatsappUrl = getWhatsAppUrl(`${content.nameJa}向けの重機輸出について問い合わせたいです`);
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  locale={locale}
+  canonicalPath={`/export/${content.slug}/`}
+>
+  <BreadcrumbSchema slot="head" items={[
+    { name: 'ホーム', path: '/' },
+    { name: '輸出先', path: '/export/' },
+    { name: content.nameJa, path: `/export/${content.slug}/` },
+  ]} />
+  {faqItems.length > 0 && <FAQSchema slot="head" items={faqItems} />}
+
+  {/* Hero with Photo Overlay */}
+  <section class="relative overflow-hidden bg-slate-900 border-b border-brand-red">
+    <div class="absolute inset-0 opacity-20">
+      <img src={heroBgImage} alt="Background" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/90 to-transparent"></div>
+    </div>
+    <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <nav class="mb-6 text-sm font-medium text-slate-400">
+        <a href="/" class="hover:text-white transition">ホーム</a>
+        <span class="mx-2 text-slate-600">/</span>
+        <span class="text-white">{content.flagEmoji} {content.nameJa}</span>
+      </nav>
+
+      <div class="max-w-3xl">
+        <div class="w-16 h-1 bg-brand-red mb-6"></div>
+        <div class="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 mb-6">
+          <span class="text-xs font-bold tracking-[0.18em] text-red-200 uppercase">
+            {heroBadge}
+          </span>
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black text-white leading-tight tracking-tight mb-6">
+          {heroTitlePrefix}<br />
+          <span class="text-brand-red">{heroTitleHighlight}</span>
+        </h1>
+        <p class="text-lg text-slate-300 leading-relaxed mb-8">
+          {heroDescription}
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <a href={contactUrl} class="inline-flex items-center gap-2 rounded-xl bg-brand-red hover:bg-red-700 text-white font-bold px-8 py-4 transition shadow-lg">
+            {quoteLabel}
+          </a>
+          <a href={whatsappUrl} target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-[#25D366] hover:bg-green-600 text-white font-bold px-8 py-4 transition shadow-lg">
+            {whatsappLabel}
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Shipping & Key Info */}
+  <section class="py-16 bg-white">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="grid md:grid-cols-3 gap-6 mb-16">
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 text-center">
+          <p class="text-3xl font-black text-slate-900 mb-1">🚢 {transitDays}</p>
+          <p class="text-sm font-semibold text-slate-500">{shippingLabel}</p>
+        </div>
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 text-center">
+          <p class="text-3xl font-black text-slate-900 mb-1">📍 {portOfEntry}</p>
+          <p class="text-sm font-semibold text-slate-500">{portLabel}</p>
+        </div>
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 text-center">
+          <p class="text-3xl font-black text-slate-900 mb-1">✅ RoRo & Container</p>
+          <p class="text-sm font-semibold text-slate-500">{methodLabel}</p>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-12">
+        <div>
+          <h2 class="text-2xl font-black text-slate-900 mb-4">{shippingSectionTitle}</h2>
+          <p class="text-slate-600 leading-relaxed">{shippingInfo}</p>
+        </div>
+        <div>
+          <h2 class="text-2xl font-black text-slate-900 mb-4">{regulationsSectionTitle}</h2>
+          <ul class="space-y-3">
+            {importRegulations.map(reg => (
+              <li class="flex items-start gap-3 text-slate-700">
+                <svg class="w-5 h-5 text-brand-red mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="font-medium">{reg}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Popular Categories */}
+  <section class="py-16 bg-slate-50 border-t border-slate-200">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <h2 class="text-2xl font-black text-slate-900 mb-6">{categoriesSectionTitle}</h2>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {popularCategories.map(catSlug => {
+          const cat = getCategoryContent(catSlug);
+          return cat && (
+            <a href={`/inventory/${catSlug}/`} class="flex items-center gap-4 bg-white rounded-2xl border border-slate-200 p-5 hover:border-red-200 hover:shadow-lg transition group">
+              <div class="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center text-red-600 font-black text-lg group-hover:bg-red-100 transition">
+                🏗️
+              </div>
+              <div>
+                <h3 class="font-bold text-slate-900 group-hover:text-red-600 transition">{cat.nameJa}</h3>
+                <p class="text-xs font-medium text-slate-500">{cat.nameEn}</p>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  {/* FAQ */}
+  {faqItems.length > 0 && (
+    <section class="py-16 bg-white border-t border-slate-200">
+      <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <h2 class="text-3xl font-black text-slate-900 mb-10">{faqSectionTitle}</h2>
+        <div class="space-y-4">
+          {faqItems.map(faq => (
+            <details class="group bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden">
+              <summary class="flex items-center justify-between px-6 py-5 cursor-pointer font-bold text-slate-900 hover:bg-slate-100 transition">
+                <span>{faq.question}</span>
+                <svg class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+              </summary>
+              <div class="px-6 pb-5 text-slate-600 leading-relaxed">{faq.answer}</div>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  {/* CTA */}
+  <section class="bg-brand-red py-16">
+    <div class="mx-auto max-w-4xl px-4 text-center">
+      <h2 class="text-3xl font-black text-white mb-4">{ctaTitle}</h2>
+      <p class="text-lg text-red-100 font-medium mb-8">{ctaDescription}</p>
+      <a href={contactUrl} class="inline-flex bg-white text-brand-red font-bold px-10 py-4 rounded-xl hover:bg-slate-50 transition shadow-xl text-lg">
+        {ctaLabel}
+      </a>
+    </div>
+  </section>
+
+</BaseLayout>

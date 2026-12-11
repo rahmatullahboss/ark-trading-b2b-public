@@ -1,0 +1,42 @@
+---
+/**
+ * HowToSchema.astro
+ * Reusable HowTo JSON-LD schema component.
+ */
+import { SITE_DOMAIN } from '../lib/config';
+
+interface HowToStep {
+  name: string;
+  text: string;
+  image?: string;
+}
+
+interface Props {
+  name: string;
+  description: string;
+  steps: HowToStep[];
+  totalTime?: string; // ISO 8601 duration e.g. "P7D" for 7 days
+  image?: string;
+}
+
+const { name, description, steps, totalTime, image } = Astro.props;
+
+const schema: Record<string, unknown> = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": name,
+  "description": description,
+  "step": steps.map((step, index) => ({
+    "@type": "HowToStep",
+    "position": index + 1,
+    "name": step.name,
+    "text": step.text,
+    ...(step.image ? { "image": step.image.startsWith('http') ? step.image : `${SITE_DOMAIN}${step.image}` } : {}),
+  })),
+};
+
+if (totalTime) schema.totalTime = totalTime;
+if (image) schema.image = image.startsWith('http') ? image : `${SITE_DOMAIN}${image}`;
+---
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />

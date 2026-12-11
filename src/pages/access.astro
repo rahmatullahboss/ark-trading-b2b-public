@@ -1,0 +1,98 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { getSettingString, getSiteSettings } from '../lib/siteSettings';
+const locale = 'ja';
+const settings = await getSiteSettings(env.DB, locale);
+const accessMetaTitle = getSettingString(settings, 'access_meta_title', 'アクセス | Ark Trading');
+const accessMetaDescription = getSettingString(settings, 'access_meta_description', 'Ark Trading合同会社へのアクセス。兵庫県神戸市。Googleマップでご確認いただけます。');
+const accessPageTitle = getSettingString(settings, 'access_page_title', 'アクセス');
+const accessPageSubtitle = getSettingString(settings, 'access_page_subtitle', 'お気軽にお越しください');
+const accessSectionTitle = getSettingString(settings, 'access_section_title', '所在地');
+const accessAddressLabel = getSettingString(settings, 'access_address_label', '住所');
+const accessAddressValue = getSettingString(settings, 'access_address_value', '〒XXX-XXXX 兵庫県神戸市〇〇区〇〇');
+const accessEmailLabel = getSettingString(settings, 'access_email_label', 'Email');
+const accessEmailValue = getSettingString(settings, 'access_email_value', 'info@arktrading.co.jp');
+const accessChatLabel = getSettingString(settings, 'access_chat_label', 'WhatsApp / LINE');
+const accessChatValue = getSettingString(settings, 'access_chat_value', 'お問い合わせページよりご連絡ください');
+const accessHoursLabel = getSettingString(settings, 'access_hours_label', '営業時間');
+const accessHoursValue = getSettingString(settings, 'access_hours_value', '月〜金 9:00 – 18:00（JST）');
+const accessCtaLabel = getSettingString(settings, 'access_cta_label', 'お問い合わせ →');
+const accessMapEmbedUrl = getSettingString(settings, 'access_map_embed_url', '');
+---
+<BaseLayout title={accessMetaTitle} description={accessMetaDescription} locale={locale}>
+  <div class="page-hero">
+    <div class="container">
+      <span class="accent-line"></span>
+      <h1 class="section-title">{accessPageTitle}</h1>
+      <p class="section-subtitle">{accessPageSubtitle}</p>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="container access-grid">
+      <div class="access-info">
+        <h2 class="access-section-title">{accessSectionTitle}</h2>
+        <div class="access-details">
+          <div class="access-row">
+            <span class="access-icon">📍</span>
+            <div>
+              <p class="access-label">{accessAddressLabel}</p>
+              <p>{accessAddressValue}</p>
+            </div>
+          </div>
+          <div class="access-row">
+            <span class="access-icon">📧</span>
+            <div>
+              <p class="access-label">{accessEmailLabel}</p>
+              <a href={`mailto:${accessEmailValue}`}>{accessEmailValue}</a>
+            </div>
+          </div>
+          <div class="access-row">
+            <span class="access-icon">💬</span>
+            <div>
+              <p class="access-label">{accessChatLabel}</p>
+              <p>{accessChatValue}</p>
+            </div>
+          </div>
+          <div class="access-row">
+            <span class="access-icon">🕐</span>
+            <div>
+              <p class="access-label">{accessHoursLabel}</p>
+              <p>{accessHoursValue}</p>
+            </div>
+          </div>
+        </div>
+        <a href="/contact/" class="btn btn-primary" style="margin-top:var(--space-6);">{accessCtaLabel}</a>
+      </div>
+
+      <div class="map-container">
+        <!-- Google Maps embed — replace with actual location -->
+        <iframe
+          src={accessMapEmbedUrl}
+          width="100%"
+          height="450"
+          style="border:0;"
+          allowfullscreen=""
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          title="Ark Trading Location"
+        ></iframe>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+.page-hero { background: var(--color-off-white); padding: var(--space-12) 0 var(--space-8); border-bottom: 1px solid var(--color-border); }
+.access-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); align-items: start; }
+.access-section-title { font-size: var(--font-size-xl); font-weight: 700; color: var(--color-primary); margin-bottom: var(--space-5); padding-bottom: var(--space-3); border-bottom: 2px solid var(--color-accent); }
+.access-details { display: flex; flex-direction: column; gap: var(--space-5); }
+.access-row { display: flex; gap: var(--space-4); align-items: flex-start; }
+.access-icon { font-size: 1.25rem; width: 28px; flex-shrink: 0; }
+.access-label { font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-accent); margin-bottom: 2px; }
+.access-row p, .access-row a { font-size: var(--font-size-sm); color: var(--color-text); }
+.access-row a { color: var(--color-accent); }
+.map-container { border-radius: var(--radius-xl); overflow: hidden; border: 1.5px solid var(--color-border); }
+@media (max-width: 768px) { .access-grid { grid-template-columns: 1fr; } }
+</style>

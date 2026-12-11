@@ -1,0 +1,48 @@
+# Cloudflare Pages _redirects
+# Old ark-trading.jp WordPress URL redirects
+
+/index.html / 301
+/en/index.html /en/ 301
+
+# Old /products URLs are handled in middleware so query URLs like
+# /products?cat=excavator can go directly to the canonical category page.
+
+# Old WordPress category pages -> current canonical category landing pages
+/category/excavator /inventory/excavators/ 301
+/category/excavator/ /inventory/excavators/ 301
+/category/excavators /inventory/excavators/ 301
+/category/excavators/ /inventory/excavators/ 301
+/category/mini-excavator /inventory/mini-excavators/ 301
+/category/mini-excavator/ /inventory/mini-excavators/ 301
+/category/mini-excavators /inventory/mini-excavators/ 301
+/category/mini-excavators/ /inventory/mini-excavators/ 301
+/category/wheel-loader /inventory/wheel-loaders/ 301
+/category/wheel-loader/ /inventory/wheel-loaders/ 301
+/category/wheel-loaders /inventory/wheel-loaders/ 301
+/category/wheel-loaders/ /inventory/wheel-loaders/ 301
+/category/forklift /inventory/forklifts/ 301
+/category/forklift/ /inventory/forklifts/ 301
+/category/forklifts /inventory/forklifts/ 301
+/category/forklifts/ /inventory/forklifts/ 301
+/category/tractor /inventory/tractors/ 301
+/category/tractor/ /inventory/tractors/ 301
+/category/tractors /inventory/tractors/ 301
+/category/tractors/ /inventory/tractors/ 301
+/category/truck /inventory/trucks/ 301
+/category/truck/ /inventory/trucks/ 301
+/category/trucks /inventory/trucks/ 301
+/category/trucks/ /inventory/trucks/ 301
+/category/dump-truck /inventory/trucks/ 301
+/category/dump-truck/ /inventory/trucks/ 301
+/category/generator /inventory/generators/ 301
+/category/generator/ /inventory/generators/ 301
+/category/generators /inventory/generators/ 301
+/category/generators/ /inventory/generators/ 301
+/category/vehicle /inventory/vehicles/ 301
+/category/vehicle/ /inventory/vehicles/ 301
+/category/vehicles /inventory/vehicles/ 301
+/category/vehicles/ /inventory/vehicles/ 301
+
+# Old contact page
+/contact.html /contact/ 301
+/en/contact.html /en/contact/ 301

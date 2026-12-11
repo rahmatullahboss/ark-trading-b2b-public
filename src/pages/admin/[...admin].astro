@@ -1,0 +1,33 @@
+---
+import { env } from 'cloudflare:workers';
+import '../../admin/admin.css';
+import AdminApp from '../../admin/AdminApp';
+import { buildContentSecurityPolicy } from '../../lib/security';
+
+export const prerender = false;
+
+const securityConfig = {
+  turnstileSiteKey: (env as any).TURNSTILE_SITE_KEY ?? '',
+};
+const contentSecurityPolicy = buildContentSecurityPolicy();
+---
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Admin Dashboard | Ark Trading</title>
+  {securityConfig.turnstileSiteKey && (
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  )}
+  <script is:inline define:vars={{ securityConfig }}>
+    window.__ARK_SECURITY__ = securityConfig;
+  </script>
+</head>
+<body class="min-h-screen bg-gray-100 font-sans">
+  <AdminApp client:only="react" />
+</body>
+</html>

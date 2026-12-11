@@ -1,0 +1,66 @@
+---
+import { SITE_DOMAIN } from '../lib/config';
+import { getSiteMediaUrl } from '../lib/siteMedia';
+import { getSeoDescription } from '../lib/seo';
+import { getCanonicalBlogSlug } from '../lib/blog';
+
+/**
+ * ArticleSchema.astro
+ * Article JSON-LD markup for blog posts.
+ */
+interface Props {
+  article: {
+    slug: string;
+    title_en: string;
+    title_ja: string;
+    content_en?: string;
+    content_ja?: string;
+    created_at: string;
+    updated_at: string;
+  };
+  image: string;
+  locale: 'en' | 'ja';
+}
+
+const { article, image, locale } = Astro.props;
+const title = locale === 'en' ? article.title_en : article.title_ja;
+const content = locale === 'en' ? article.content_en : article.content_ja;
+const fallbackImage = getSiteMediaUrl('logoGolden');
+const imageUrl = (typeof image === 'string' && image.startsWith('http')) ? image : `${SITE_DOMAIN}${image || fallbackImage}`;
+const logoUrl = `${SITE_DOMAIN}${getSiteMediaUrl('logo')}`;
+const articlePath = `${locale === 'en' ? '/en' : ''}/blog/${getCanonicalBlogSlug(article.slug)}/`;
+const canonicalArticleUrl = `${SITE_DOMAIN}${articlePath}`;
+
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "@id": `${canonicalArticleUrl}#article`,
+  "mainEntityOfPage": canonicalArticleUrl,
+  "headline": title,
+  "description": getSeoDescription(content, title),
+  "image": [imageUrl],
+  "datePublished": new Date(article.created_at).toISOString(),
+  "dateModified": new Date(article.updated_at || article.created_at).toISOString(),
+  "inLanguage": locale === 'en' ? 'en-US' : 'ja-JP',
+  "author": [{
+      "@type": "Organization",
+      "name": "Ark Trading LLC",
+      "url": SITE_DOMAIN
+  }],
+  "publisher": {
+    "@type": "Organization",
+    "name": "Ark Trading LLC",
+    "logo": {
+      "@type": "ImageObject",
+      "url": logoUrl
+    }
+  },
+  "isPartOf": {
+    "@type": "Blog",
+    "name": "Ark Trading Blog",
+    "url": `${SITE_DOMAIN}${locale === 'en' ? '/en/blog/' : '/blog/'}`
+  }
+};
+---
+
+<script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />

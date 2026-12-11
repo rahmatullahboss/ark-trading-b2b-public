@@ -1,0 +1,30 @@
+---
+import { env } from 'cloudflare:workers';
+import { getProductByUrlSlug, getProductUrlSlugById } from '../../../lib/db';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+if (!slug) {
+  return Astro.redirect('/en/inventory/', 301);
+}
+
+let urlSlug = await getProductUrlSlugById(env.DB, slug);
+
+if (!urlSlug) {
+  const product = await getProductByUrlSlug(env.DB, slug);
+  urlSlug = product?.urlSlug ?? null;
+}
+
+if (!urlSlug) {
+  return new Response('Gone', {
+    status: 410,
+    headers: {
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=300',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+}
+
+return Astro.redirect(`/en/inventory/${urlSlug}/`, 301);
+---

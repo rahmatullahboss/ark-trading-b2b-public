@@ -1,0 +1,9 @@
+---
+const { slug } = Astro.params;
+
+if (!slug) {
+  return Astro.redirect(`/machine-guide/${Astro.url.search}`, 301);
+}
+
+return Astro.redirect(`/machine-guide/${encodeURIComponent(slug)}/${Astro.url.search}`, 301);
+---

@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ark-trading-mail",
+  "main": "src/mail-worker.ts",
+  "compatibility_date": "2026-04-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ark-trading-db",
+      "database_id": "00000000-0000-0000-0000-000000000001"
+    }
+  ],
+  "vars": {
+    "FORWARD_TO_EMAIL": "rahmatullahzisan@gmail.com"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

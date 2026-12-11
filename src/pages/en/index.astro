@@ -1,0 +1,787 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { ArrowRight, CheckCircle2, Globe2, ShieldCheck, Ship, Search } from 'lucide-react';
+import { env } from 'cloudflare:workers';
+import SchemaOrg from '../../components/SchemaOrg.astro';
+import FAQSchema from '../../components/FAQSchema.astro';
+import PartnerAuctions from '../../components/PartnerAuctions.astro';
+import { getHeroImageSrcset, getSiteMediaUrl, normalizeSiteMediaUrl } from '../../lib/siteMedia';
+import { getLangFromUrl, useTranslations } from '../../i18n/utils';
+import { normalizeCategoryParam } from '../../lib/productCategories';
+import { getRecentProducts } from '../../lib/db';
+import { getBlogPosts } from '../../lib/blog';
+import { getRecentGalleryItems } from '../../lib/gallery';
+import { formatSiteDateKey, formatSiteDateSlash } from '../../lib/datetime';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import { getSettingCategories, getSettingImageCards, getSettingImageGallery } from '../../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../../lib/siteRichText';
+import { getCategoryContent } from '../../lib/categoryContent';
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+const settings = await getSiteSettings(env.DB, lang);
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+
+// Use SSR to fetch latest updates dynamically
+export const prerender = false;
+
+const homeFaqsEn = [
+  { question: 'What does Ark Trading do?', answer: 'Ark Trading is a Nagoya-based Japanese exporter specializing in used heavy machinery and commercial vehicles. We source hydraulic excavators, wheel loaders, forklifts, trucks, and more from Japanese auctions and export to over 60 countries worldwide.' },
+  { question: 'What types of equipment do you sell?', answer: 'We deal in hydraulic excavators, mini excavators, wheel loaders, forklifts, tractors, generators, trucks, and commercial vehicles from brands like Komatsu, Hitachi, Caterpillar, Kobelco, and more.' },
+  { question: 'How long does delivery take from order to arrival?', answer: 'Typically, in-stock items are ready to ship within 2-3 weeks. Ocean freight transit times are approximately 10 days to Asia, 20 days to the Middle East, and 30 days to Africa and South America.' },
+  { question: 'What payment methods do you accept?', answer: 'We accept T/T (Telegraphic Transfer / bank wire). First-time transactions require advance payment, but we offer flexible terms for ongoing business relationships.' },
+  { question: 'Can I inquire from outside Japan?', answer: 'Absolutely! We serve buyers worldwide. Communication is available in English and Japanese, and we respond to all WhatsApp and email inquiries within 24 hours.' },
+];
+
+// Fetch recent news and products
+let recentItems: any[] = [];
+try {
+  const [productsData, blogsData, galleriesData] = await Promise.all([
+    getRecentProducts(env.DB, 5),
+    getBlogPosts(env.DB, 'en'),
+    getRecentGalleryItems(env.DB, 'en', 5),
+  ]);
+
+  const mappedProducts: any[] = [];
+  const productDates = new Set();
+  (productsData || []).forEach((p: any) => {
+    const dateStr = formatSiteDateKey(p.created_at);
+    if (!productDates.has(dateStr)) {
+      productDates.add(dateStr);
+      mappedProducts.push({
+        type: 'STOCK',
+        date: p.created_at,
+        title: t('home.stock.added' as any),
+        link: `/en/inventory/`,
+        color: 'bg-[#00a67e]'
+      });
+    }
+  });
+
+  const mappedBlogs: any[] = [];
+  const blogDates = new Set();
+  (blogsData || []).forEach((b: any) => {
+    const dateStr = formatSiteDateKey(b.publishedAt);
+    if (!blogDates.has(dateStr)) {
+      blogDates.add(dateStr);
+      mappedBlogs.push({
+        type: 'NEWS',
+        date: b.publishedAt,
+        title: t('home.news.added' as any),
+        link: `/en/blog/`,
+        color: 'bg-blue-600'
+      });
+    }
+  });
+
+  const mappedGalleries: any[] = [];
+  const galleryDates = new Set();
+  (galleriesData || []).forEach((g: any) => {
+    const dateStr = formatSiteDateKey(g.createdAt);
+    if (!galleryDates.has(dateStr)) {
+      galleryDates.add(dateStr);
+      mappedGalleries.push({
+        type: 'GALLERY',
+        date: g.createdAt,
+        title: t('home.gallery.added' as any),
+        link: `/en/gallery/`,
+        color: 'bg-fuchsia-600'
+      });
+    }
+  });
+
+  recentItems = [...mappedProducts, ...mappedBlogs, ...mappedGalleries]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 4);
+
+} catch (e) {
+  console.error("Failed to fetch information items:", e);
+}
+
+// Fallback if empty (e.g. at build time if API isn't fully available)
+if (recentItems.length === 0) {
+  recentItems = [
+    { type: 'NEWS', date: new Date().toISOString(), title: 'Our website has been renewed', link: '#', color: 'bg-blue-600' }
+  ];
+}
+
+const formatDate = (dateString: string) => formatSiteDateSlash(dateString);
+
+const logoUrl = getSiteMediaUrl('logoGolden');
+const heroConstruction = getSiteMediaUrl('heroConstruction');
+const heroImages = getSettingImageGallery(settings, 'home_hero_images', [
+  heroConstruction,
+  getSiteMediaUrl('heroTrucks'),
+  getSiteMediaUrl('heroSedans'),
+  '/api/upload/661030161_1709481277090517_2991214655034994637_n.jpg',
+  '/api/upload/664384466_1131752812424466_1374759685939285423_n.jpg',
+]).map(normalizeSiteMediaUrl);
+const heroImageSizes = '(max-width: 768px) 100vw, 55vw';
+const deferredHeroPlaceholder = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+const whatsappNumber = getSettingString(settings, 'whatsapp_number', '817090727740');
+const whatsappDisplay = getSettingString(settings, 'whatsapp_display', '+81 70-9072-7740');
+const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent('Hello Ark Trading, I have an inquiry.')}`;
+const homeHeroBadge = getSettingString(settings, 'home_hero_badge', 'Global Export Direct from Nagoya');
+const homeHeroTitleLines = getSettingImageGallery(settings, 'home_hero_title', ['PREMIUM JAPANESE', 'MACHINERY EXPORTER']);
+const homeIntroHeading = getSettingString(settings, 'home_intro_heading', 'What is Ark Trading?');
+const homeHeroDescription = getSettingString(
+  settings,
+  'home_hero_description',
+  'Ark Trading LLC is a verified Japanese exporter based in Nagoya, specializing in used heavy machinery, construction equipment, and commercial vehicles. We source excavators, wheel loaders, and tractors from Japanese auctions, perform rigorous inspections, and export to over 60 countries worldwide.',
+);
+const homeHeroDescriptionHtml = renderSiteRichText(homeHeroDescription);
+const homePrimaryCtaLabel = getSettingString(settings, 'home_primary_cta_label', 'BROWSE STOCK LIST');
+const homeSecondaryCtaLabel = getSettingString(settings, 'home_secondary_cta_label', 'ASK ON WHATSAPP');
+const homeFeaturedSectionTitle = getSettingString(settings, 'home_featured_section_title', 'Our Premium Sourced Modules & Equipment');
+const homeFeaturedSectionImages = getSettingImageGallery(settings, 'home_featured_section_images', [
+  '/api/upload/659749106_960054549701088_440526902975606049_n.jpg',
+  '/api/upload/659778322_2123350331786110_1589211643999385636_n.jpg',
+  '/api/upload/661030161_1709481277090517_2991214655034994637_n.jpg',
+  '/api/upload/662077504_1428627058576480_3669844752397822430_n.jpg',
+  '/api/upload/663353341_26276741038661875_5234667890133732364_n.jpg',
+  '/api/upload/663583500_923171210505553_5626273216390606195_n.jpg',
+  '/api/upload/663847226_1259714772986662_1856953271866955114_n.jpg',
+  '/api/upload/664384247_734529472984453_39991717713445097_n.jpg',
+  '/api/upload/664915606_1566110351122028_2831370767186629330_n.jpg',
+  '/api/upload/664932648_1662615491595261_2163304671686939906_n.jpg',
+]);
+const homeShipmentsSectionTitle = getSettingString(settings, 'home_shipments_section_title', 'Our Recent Shipments');
+const homeShipmentsSectionSubtitle = getSettingString(settings, 'home_shipments_section_subtitle', 'Delivering machines reliably across borders.');
+const homeShipmentsSectionImages = getSettingImageGallery(settings, 'home_shipments_section_images', [
+  '/api/upload/shipment.jpg',
+  '/api/upload/shipment2.jpg',
+  '/api/upload/shipment3.jpg',
+  '/api/upload/shipment4.jpg',
+]);
+const homeMetaDescription = getSettingString(
+  settings,
+  'home_meta_description',
+  'Export used Japanese machinery, trucks, and vehicles direct from Nagoya. Ark Trading handles sourcing, auction bidding, inspection, and international shipping.',
+);
+const homeMetaTitle = getSettingString(settings, 'home_meta_title', 'Ark Trading LLC | Official Japanese Used Machinery Exporter');
+const homeWhySectionTitle = getSettingString(settings, 'home_why_section_title', 'Why Choose Ark Trading');
+const homeWhyFeatures = getSettingImageCards(settings, 'home_why_features', [
+  `Verified Inspection|We document every machine with photos and condition checks before shipment.|${getSiteMediaUrl('featureInspection')}|/en/services#inspection`,
+  `End-to-End Logistics|Domestic pickup, customs, and shipping handled in one workflow.|${getSiteMediaUrl('featureShipping')}|/en/services#shipping`,
+  `Transparent Pricing|Direct sourcing with clear costs and no hidden middle margin.|${getSiteMediaUrl('featurePricing')}|/en/services#direct-pricing`,
+  `Auction Buying Support|We bid on your behalf across Japanese auctions and shortlist the best units.|${getSiteMediaUrl('featurePricing')}|/en/services#auction`,
+]);
+const homeCategoriesSectionTitle = getSettingString(settings, 'home_categories_section_title', 'Equipment Categories');
+const homeCategoriesSectionSubtitle = getSettingString(settings, 'home_categories_section_subtitle', 'Find exactly what your project needs.');
+const categories = getSettingCategories(settings, 'home_categories', [
+  `Excavators|excavator|Heavy duty diggers|${getSiteMediaUrl('categoryExcavator')}`,
+  `Tractors|tractor|Farm & agriculture|${getSiteMediaUrl('categoryTractor')}`,
+  `Commercial Trucks|dump_truck|Transport & cargo|${getSiteMediaUrl('categoryTruck')}`,
+  `Passenger Vehicles|used_car|Sedans & SUVs|${getSiteMediaUrl('categorySedan')}`,
+]);
+
+const getCategoryHref = (category: string) => {
+  const normalizedCategory = normalizeCategoryParam(category);
+  const categoryContent = getCategoryContent(normalizedCategory);
+  return categoryContent ? `/en/inventory/${categoryContent.slug}/` : `/en/inventory/?category=${normalizedCategory}`;
+};
+---
+
+<BaseLayout
+  title={homeMetaTitle}
+  description={homeMetaDescription}
+  locale="en"
+  preloadImage={heroConstruction}
+  preloadImageSrcset={getHeroImageSrcset(heroConstruction)}
+  preloadImageSizes={heroImageSizes}
+>
+  
+  <SchemaOrg slot="head" />
+  <FAQSchema slot="head" items={homeFaqsEn} />
+
+  {/* REDESIGNED HERO SECTION (Tahin Spares Style) */}
+  <section class="hero redesigned-hero">
+    <div class="hero-bg-accent"></div>
+    <div class="hero-container container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+      <div class="hero-left">
+        <div class="hero-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-red/10 border border-brand-red/20 text-brand-red font-semibold text-sm mb-6">
+          <Globe2 className="w-4 h-4" /> {homeHeroBadge}
+        </div>
+        <h1 class="hero-title">
+          {homeHeroTitleLines.map((line, index) => (
+            <>
+              <span class={index === homeHeroTitleLines.length - 1 ? 'text-brand-red uppercase' : 'text-dark'}>{line}</span>
+              {index < homeHeroTitleLines.length - 1 && <br />}
+            </>
+          ))}
+        </h1>
+        <div class="hero-desc">
+          <p class="font-bold text-slate-800 mb-2">{homeIntroHeading}</p>
+          <div set:html={homeHeroDescriptionHtml} />
+        </div>
+        <div class="flex flex-col sm:flex-row gap-4 mt-6">
+          <a href="/en/inventory/" class="btn-quote-solid">{homePrimaryCtaLabel}</a>
+          <a href={whatsappUrl} target="_blank" class="btn-whatsapp-solid">
+            {homeSecondaryCtaLabel}
+          </a>
+        </div>
+      </div>
+      <div class="hero-right">
+        <div class="hero-slider" id="heroSlider">
+          <div class="slider-track" id="sliderTrack">
+            {heroImages.map((src, index) => (
+              <div class={`slide ${index === 0 ? 'slide-active' : ''}`}>
+                <img
+                  src={index === 0 ? src : deferredHeroPlaceholder}
+                  srcset={index === 0 ? getHeroImageSrcset(src) : undefined}
+                  data-src={index === 0 ? undefined : src}
+                  data-srcset={index === 0 ? undefined : getHeroImageSrcset(src)}
+                  sizes={heroImageSizes}
+                  alt="Premium Machinery"
+                  width="1024"
+                  height="1024"
+                  fetchpriority={index === 0 ? "high" : "auto"}
+                  loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  class="blend-multiply"
+                />
+              </div>
+            ))}
+          </div>
+          <div class="slider-dots" id="sliderDots">
+            {heroImages.map((_, index) => (
+              <button class={`dot ${index === 0 ? 'dot-active' : ''}`} aria-label={`Slide ${index + 1}`}></button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* Slider Initialization Script */}
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const track = document.getElementById('sliderTrack') as HTMLElement;
+      const dots = document.querySelectorAll('#sliderDots .dot');
+      let currentIndex = 0;
+      let interval: ReturnType<typeof setInterval>;
+      let deferredImagesLoaded = false;
+
+      const hydrateDeferredHeroImages = () => {
+        if (deferredImagesLoaded) return;
+        deferredImagesLoaded = true;
+        document.querySelectorAll<HTMLImageElement>('#sliderTrack img[data-src]').forEach((image) => {
+          const src = image.dataset.src;
+          const srcset = image.dataset.srcset;
+          if (srcset) image.srcset = srcset;
+          if (src) image.src = src;
+        });
+      };
+
+      if(track && dots.length > 0) {
+        const updateSlider = (index: number) => {
+          if (index > 0) hydrateDeferredHeroImages();
+          track.style.transform = `translateX(-${index * 100}%)`;
+          dots.forEach(d => d.classList.remove('dot-active'));
+          dots[index].classList.add('dot-active');
+          currentIndex = index;
+        };
+
+        dots.forEach((dot, index) => {
+          dot.addEventListener('click', () => {
+            updateSlider(index);
+            resetInterval();
+          });
+        });
+
+        const resetInterval = () => {
+          clearInterval(interval);
+          interval = setInterval(() => {
+            let nextIndex = (currentIndex + 1) % dots.length;
+            updateSlider(nextIndex);
+          }, 9000);
+        };
+        
+        resetInterval();
+      }
+    });
+  </script>
+
+  {/* TRUST / VALUE STRIP */}
+  <section class="py-24 bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-12">
+         <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">{homeWhySectionTitle}</h2>
+      </div>
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6 md:gap-8">
+        {homeWhyFeatures.map((feature, index) => (
+          <a href={feature.href} class="group relative h-56 sm:h-64 md:h-80 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
+            <div class="absolute inset-0 bg-slate-900 z-10 opacity-60 group-hover:opacity-50 transition-opacity"></div>
+            <div class="absolute inset-0 bg-cover bg-center group-hover:scale-105 transition-transform duration-500" style={`background-image: url('${feature.image}')`}></div>
+            <div class="absolute inset-0 p-4 sm:p-6 md:p-8 z-20 flex flex-col justify-end">
+              <div class="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3 min-h-[4rem] sm:min-h-[5rem] md:min-h-[6.5rem]">
+                <div class="w-8 h-8 sm:w-10 sm:h-10 bg-brand-red rounded-full flex items-center justify-center flex-shrink-0 text-white">
+                  {index === 0 && <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  {index === 1 && <Ship className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  {index === 2 && <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  {index >= 3 && <Search className="w-4 h-4 sm:w-5 sm:h-5" />}
+                </div>
+                <h3 class="font-bold text-white text-[15px] sm:text-lg md:text-2xl leading-[1.15] line-clamp-3">{feature.title}</h3>
+              </div>
+              <p class="text-[11px] sm:text-sm text-slate-200 font-medium mb-3 sm:mb-4 min-h-[2.5rem] md:min-h-[3.75rem] line-clamp-2 md:line-clamp-3">{feature.description}</p>
+              <div class="text-brand-red font-bold text-[11px] sm:text-sm flex items-center gap-1 group-hover:text-red-400 transition-colors">
+                {t('blog.read_more')} <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+      
+      {/* Featured Products Scroll in Why Choose Us */}
+      <div class="mt-20 overflow-hidden relative full-bleed-scroll pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <h3 class="text-center text-xl font-bold text-slate-800 mb-8 border-b-2 border-brand-red inline-block mx-auto left-1/2 relative -translate-x-1/2 pb-2">{homeFeaturedSectionTitle}</h3>
+        <div class="absolute left-0 top-16 bottom-0 w-16 sm:w-24 bg-gradient-to-r from-white to-transparent z-10 hidden sm:block pointer-events-none"></div>
+        <div class="absolute right-0 top-16 bottom-0 w-16 sm:w-24 bg-gradient-to-l from-white to-transparent z-10 hidden sm:block pointer-events-none"></div>
+        
+        <div class="flex gap-4 sm:gap-6 animate-marquee">
+          {homeFeaturedSectionImages.map(photo => (
+            <img src={photo} alt="Featured Equipment" class="h-56 sm:h-[320px] border border-slate-200 w-[320px] sm:w-[480px] object-cover rounded-xl shadow-sm shrink-0" loading="lazy" />
+          ))}
+          {homeFeaturedSectionImages.map(photo => (
+            <img src={photo} alt="Featured Equipment" class="h-56 sm:h-[320px] border border-slate-200 w-[320px] sm:w-[480px] object-cover rounded-xl shadow-sm shrink-0" loading="lazy" />
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {/* RECENT SHIPMENTS SECTION (New) */}
+  <section class="py-16 bg-slate-100 border-b border-slate-200 overflow-hidden relative">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 text-center relative z-20">
+       <h2 class="text-3xl font-extrabold tracking-tight text-slate-900 inline-block">{homeShipmentsSectionTitle}</h2>
+       <p class="text-slate-500 font-medium mt-2">{homeShipmentsSectionSubtitle}</p>
+    </div>
+    <div class="relative w-full">
+        <div class="absolute left-0 top-0 bottom-0 w-16 sm:w-32 bg-gradient-to-r from-slate-100 to-transparent z-10 hidden sm:block pointer-events-none"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-16 sm:w-32 bg-gradient-to-l from-slate-100 to-transparent z-10 hidden sm:block pointer-events-none"></div>
+        
+        <div class="flex gap-4 sm:gap-6 animate-marquee-fast">
+          {homeShipmentsSectionImages.map(photo => (
+            <img src={photo} alt="Shipment Container Loading" class="h-64 sm:h-[400px] border-4 border-white w-auto max-w-none rounded-sm shadow-md shrink-0" loading="lazy" />
+          ))}
+          {homeShipmentsSectionImages.map(photo => (
+            <img src={photo} alt="Shipment Container Loading" class="h-64 sm:h-[400px] border-4 border-white w-auto max-w-none rounded-sm shadow-md shrink-0" loading="lazy" />
+          ))}
+          {/* Third copy to ensure seamless loop for fewer shipment images */}
+          {homeShipmentsSectionImages.map(photo => (
+            <img src={photo} alt="Shipment Container Loading" class="h-64 sm:h-[400px] border-4 border-white w-auto max-w-none rounded-sm shadow-md shrink-0" loading="lazy" />
+          ))}
+        </div>
+    </div>
+  </section>
+  {/* CATEGORY EXPLORE SECTION */}
+  <section class="py-24 bg-slate-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-end mb-12">
+        <div>
+          <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">{homeCategoriesSectionTitle}</h2>
+          <p class="text-slate-500 font-medium mt-2">{homeCategoriesSectionSubtitle}</p>
+        </div>
+        <a href="/en/inventory/" class="hidden sm:flex text-brand-red font-bold hover:text-red-800 transition items-center gap-1 group">
+          View All <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+        </a>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+        {/* Category Cards */}
+        {categories.map((cat) => (
+          <a href={getCategoryHref(cat.value)} class="group relative h-48 sm:h-64 md:h-80 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300">
+            <div class="absolute inset-0 bg-slate-900 z-10 opacity-30 group-hover:opacity-20 transition-opacity"></div>
+            <div class="absolute inset-0 bg-cover bg-center group-hover:scale-105 transition-transform duration-500" style={`background-image: url('${cat.image}')`}></div>
+            <div class="absolute bottom-0 left-0 p-4 sm:p-6 z-20 w-full bg-gradient-to-t from-slate-900/90 to-transparent">
+              <h3 class="text-white font-bold text-sm sm:text-lg md:text-xl">{cat.label}</h3>
+              <p class="text-slate-300 text-[10px] sm:text-sm font-medium line-clamp-1">{cat.description}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+      
+      <div class="mt-8 sm:hidden">
+          <a href="/en/inventory/" class="w-full flex justify-center text-brand-red font-bold hover:text-red-800 transition items-center gap-1 bg-white py-3 rounded-lg border border-slate-200">
+            View All Categories
+          </a>
+      </div>
+    </div>
+  </section>
+
+  {/* INFORMATION SECTION */}
+  <section class="py-20 bg-slate-50 relative">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center mb-14">
+        <h2 class="text-4xl md:text-5xl font-extrabold tracking-[0.15em]">
+          <span class="text-slate-800">{t('home.information').slice(0, 5)}</span><span class="text-brand-red relative">{t('home.information').slice(5)}
+            <span class="absolute -bottom-4 left-0 w-full h-1 bg-brand-red"></span>
+          </span>
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+        
+        <div class="lg:col-span-3 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex flex-col">
+            {recentItems.map((item) => (
+              <a href={item.link} class="flex flex-col sm:flex-row sm:items-center px-6 py-5 border-b border-slate-100 hover:bg-slate-50 transition-colors group last:border-0">
+                <div class="flex items-center gap-4 sm:w-48 shrink-0 mb-2 sm:mb-0">
+                  <span class="text-slate-500 font-bold text-sm tracking-wider">{formatDate(item.date)}</span>
+                  <span class={`${item.color} text-white text-[10px] font-bold px-3 py-1 rounded w-20 text-center tracking-widest`}>{item.type}</span>
+                </div>
+                <span class="text-slate-800 font-bold group-hover:text-brand-red transition-colors line-clamp-1">{item.title}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div class="lg:col-span-2">
+          <div class="h-full bg-white rounded-xl border border-slate-200 shadow-sm p-8 flex flex-col items-center justify-center">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-3 mb-8 w-full">
+               <img
+                 src={logoUrl}
+                 alt="Ark Trading LLC"
+                 width="600"
+                 height="193"
+                 class="h-16 sm:h-20 w-auto max-w-[90%] sm:max-w-full object-contain"
+               />
+               <div class="text-center sm:text-left border-t-2 sm:border-t-0 sm:border-l-2 border-slate-200 pt-3 sm:pt-0 sm:pl-4 w-full sm:w-auto">
+                 <h3 class="text-xl sm:text-2xl font-black text-slate-800 leading-none tracking-tight">ARK TRADING</h3>
+                 <p class="text-[10px] font-bold text-slate-500 tracking-widest mt-1.5 uppercase">Machinery & Vehicles</p>
+               </div>
+            </div>
+            <a href="/en/inventory/" class="text-brand-red font-bold text-center hover:text-red-800 transition-colors">
+              Browse our complete inventory
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex justify-end lg:pr-4">
+        <a href="/en/blog/" class="text-brand-red font-bold text-sm tracking-widest hover:text-red-800 transition flex items-center gap-2 group">
+          READ MORE <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+        </a>
+      </div>
+    </div>
+  </section>
+
+  {/* CTA SECTION */}
+  <section class="bg-brand-blue py-20 relative overflow-hidden">
+    <div class="absolute inset-0 opacity-10 bg-[url('https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=2070&auto=format&fit=crop')] bg-cover bg-center"></div>
+    <div class="relative z-10 max-w-4xl mx-auto px-4 text-center">
+      <h2 class="text-3xl md:text-5xl font-extrabold text-white mb-6 tracking-tight">Ready to Import Japanese Quality?</h2>
+      <p class="text-slate-300 text-lg mb-10 pb-10 border-b border-white/10">Skip the auction complexity. Deal directly with a verified Nagoya exporter today.</p>
+      
+      <div class="bg-white/5 border border-white/10 p-8 rounded-2xl backdrop-blur-sm max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+        <div class="text-left">
+          <p class="text-white font-bold text-xl mb-1">WhatsApp Us Now</p>
+          <p class="text-slate-400 text-sm">Average response time: 30 minutes</p>
+        </div>
+        <a href={whatsappUrl} target="_blank" class="bg-[#25D366] hover:bg-green-500 text-white px-8 py-3.5 rounded-xl font-bold transition flex items-center gap-2 w-full sm:w-auto justify-center">
+          {whatsappDisplay}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <PartnerAuctions lang="en" />
+
+  {/* FAQ Section for AI SEO */}
+  <section class="py-20 bg-slate-50 border-t border-slate-200">
+    <div class="max-w-4xl mx-auto px-4">
+      <div class="text-center mb-12">
+        <h2 class="text-3xl lg:text-4xl font-extrabold text-slate-900 mb-4">Frequently Asked Questions</h2>
+        <p class="text-lg text-slate-600 font-medium">Common questions about buying used heavy machinery from Japan</p>
+      </div>
+      <div class="space-y-4">
+        {homeFaqsEn.map(faq => (
+          <details class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <summary class="flex items-center justify-between px-6 py-5 cursor-pointer font-bold text-slate-900 hover:bg-slate-50 transition">
+              <span>{faq.question}</span>
+              <svg class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform shrink-0 ml-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+            </summary>
+            <div class="px-6 pb-5 text-slate-600 leading-relaxed">{faq.answer}</div>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+</BaseLayout>
+
+<style>
+  /* Redesigned Hero Section */
+  .hero.redesigned-hero {
+    position: relative;
+    background-color: #fcfcfc;
+    background-image: radial-gradient(#e0e0e0 1px, transparent 1px);
+    background-size: 20px 20px;
+    height: 600px; /* Reduced from 700px as per user request */
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  .hero-bg-accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(40px, 10vw, 200px);
+    height: 100%;
+    background: #b11623;
+    clip-path: polygon(0 0, 100% 0, 30% 100%, 0 100%);
+    z-index: 2;
+  }
+  .hero-container {
+    position: relative;
+    z-index: auto;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .hero-left {
+    flex: 0 0 45%;
+    padding: 40px; /* Uniform padding instead of asymmetric */
+    position: relative;
+    z-index: 10;
+    
+    /* Overlay to ensure readability on top of red accent */
+    isolation: isolate;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    border-radius: 32px;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
+  }
+  .hero-left::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8));
+    border-radius: 32px;
+    z-index: -1;
+  }
+  .hero-right {
+    flex: 0 0 55%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+  }
+  .hero-title {
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 900;
+    line-height: 1.15;
+    margin-bottom: 24px;
+    color: #1a1a1a;
+  }
+  .hero-desc {
+    font-size: clamp(15px, 1.8vw, 17px);
+    color: #4b5563;
+    line-height: 1.6;
+    margin-bottom: 32px;
+    max-width: 90%;
+  }
+  .hero-pill {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .text-brand-red {
+    color: #b11623;
+  }
+  .text-dark {
+    color: #111;
+  }
+  .btn-quote-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px;
+    white-space: nowrap;
+    background-color: #b11623;
+    color: #fff;
+    font-weight: 800;
+    text-decoration: none;
+    border-radius: 12px;
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 20px rgba(177, 22, 35, 0.2);
+    letter-spacing: 0.5px;
+  }
+  .btn-quote-solid:hover {
+    background-color: #8c0f1a;
+    transform: translateY(-2px);
+    box-shadow: 0 15px 30px rgba(177, 22, 35, 0.3);
+  }
+  .btn-whatsapp-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px;
+    white-space: nowrap;
+    background-color: #25D366;
+    color: #fff;
+    font-weight: 800;
+    text-decoration: none;
+    border-radius: 12px;
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 20px rgba(37, 211, 102, 0.2);
+    letter-spacing: 0.5px;
+  }
+  .btn-whatsapp-solid:hover {
+    background-color: #128C7E;
+    transform: translateY(-2px);
+    box-shadow: 0 15px 30px rgba(37, 211, 102, 0.3);
+  }
+  
+  /* Slider */
+  .hero-slider {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+  .slider-track {
+    display: flex;
+    height: 100%;
+    transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .slide {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 600px; /* Match full hero section height */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0;
+    overflow: hidden;
+  }
+  
+  @media (max-width: 1024px) {
+    .slide {
+      height: 450px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .slide {
+      height: 350px;
+    }
+  }
+
+  .blend-multiply {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    margin: auto;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  }
+  .slider-dots {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    z-index: 10;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid #b11623;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.3s;
+    padding: 0;
+  }
+  .dot-active {
+    background: #b11623;
+  }
+
+  /* Responsive adjustments similar to Tahin Spares */
+  @media (max-width: 991px) {
+    .hero.redesigned-hero { height: auto; min-height: auto; padding: 0; padding-bottom: 40px; }
+    .hero-bg-accent { width: 100%; height: 35%; clip-path: polygon(0 0, 100% 0, 100% 85%, 0 100%); }
+    .hero-container { flex-direction: column; text-align: center; justify-content: center; padding-top: 20px; padding-bottom: 20px; z-index: 5; }
+    .hero-left, .hero-right { flex: 0 0 auto; width: 100%; padding: 0; }
+    .hero-left { order: 2; margin-bottom: 0; margin-top: 20px; z-index: 5; }
+    .hero-right { order: 1; margin-top: 20px; }
+    .hero-slider { height: 350px; }
+    .hero-pill {
+      display: inline-flex;
+      max-width: min(100%, 22rem);
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: 14px;
+      padding-right: 14px;
+      font-size: 12px;
+    }
+    .hero-desc { margin: 20px auto; }
+    .hero-left .flex { justify-content: center; }
+  }
+  @media (min-width: 577px) and (max-width: 991px) {
+    .hero-bg-accent { height: 31%; }
+    .hero-container { padding-left: 24px; padding-right: 24px; }
+    .hero-left {
+      padding-left: clamp(72px, 12vw, 112px);
+      padding-right: clamp(16px, 4vw, 28px);
+      padding-top: 32px;
+      padding-bottom: 32px;
+    }
+    .hero-title { font-size: clamp(46px, 7vw, 64px); }
+    .hero-desc { max-width: min(100%, 40rem); }
+  }
+  @media (min-width: 768px) and (max-width: 1199px) {
+    .hero-left {
+      padding-left: clamp(84px, 11vw, 120px);
+      padding-right: clamp(20px, 3vw, 32px);
+      padding-top: 36px;
+      padding-bottom: 36px;
+    }
+  }
+  @media (max-width: 576px) {
+    .hero-title { font-size: 28px; }
+    .hero-bg-accent { height: 25%; }
+  }
+
+  /* Marquee Animation */
+  .animate-marquee {
+    animation: marquee 120s linear infinite;
+    /* To handle gap properly and have an exact seamless loop:
+       width should be roughly 200% of the content logic, 
+       but `display: flex` with 2 identical repeated blocks inside
+       works well with transform: translateX(-50%). */
+    width: max-content;
+  }
+  .animate-marquee:hover {
+    animation-play-state: paused;
+  }
+  .animate-marquee-fast {
+    animation: marquee 90s linear infinite;
+    width: max-content;
+  }
+  .animate-marquee-fast:hover {
+    animation-play-state: paused;
+  }
+  
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(calc(-50% - (1.5rem / 2))); } /* Half length plus half gap to seamlessly restart */
+  }
+
+  /* Full bleed scroll on mobile only */
+  @media (max-width: 639px) {
+    .full-bleed-scroll {
+      width: 100vw;
+      margin-left: calc(-50vw + 50%);
+    }
+  }
+</style>

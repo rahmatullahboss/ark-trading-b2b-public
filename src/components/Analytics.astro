@@ -1,0 +1,130 @@
+---
+import { env } from 'cloudflare:workers';
+
+interface Props {
+  placement?: 'head' | 'body';
+}
+
+const { placement = 'head' } = Astro.props;
+const gtmId = (env as any).PUBLIC_GTM_ID?.trim() ?? '';
+const ga4Id = (env as any).PUBLIC_GA4_MEASUREMENT_ID?.trim() ?? '';
+
+const hasGtm = /^GTM-[A-Z0-9]+$/i.test(gtmId);
+const hasGa4 = /^G-[A-Z0-9]+$/i.test(ga4Id);
+const shouldLoadDirectGa4 = hasGa4 && !hasGtm;
+---
+
+{placement === 'head' && (
+  <script is:inline define:vars={{ ga4Id, gtmId, hasGtm, shouldLoadDirectGa4 }}>
+    // Register before the lazy analytics loader so an early accepted lead is not lost.
+    const pendingLeads = [];
+    let leadSink = null;
+    window.addEventListener('ark:accepted-inquiry', (event) => {
+      try {
+        if (!hasGtm && !shouldLoadDirectGa4) return;
+        const { source, locale } = event.detail || {};
+        if (!['contact', 'product'].includes(source) || !['ja', 'en'].includes(locale)) return;
+        const params = { lead_source: 'website_' + source, lead_locale: locale };
+        if (leadSink) leadSink(params);
+        else if (pendingLeads.length < 8) pendingLeads.push(params);
+      } catch {
+        // Optional measurement must not affect inquiry submission.
+      }
+    });
+
+    window.addEventListener('load', () => {
+      const loadAnalytics = () => {
+        window.dataLayer = window.dataLayer || [];
+
+        if (hasGtm) {
+          window.dataLayer.push({
+            'gtm.start': Date.now(),
+            event: 'gtm.js',
+          });
+
+          const gtmScript = document.createElement('script');
+          gtmScript.async = true;
+          gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=' + gtmId;
+          document.head.appendChild(gtmScript);
+          leadSink = (params) => window.dataLayer.push({ event: 'generate_lead', ...params });
+        } else if (shouldLoadDirectGa4) {
+          const ga4Script = document.createElement('script');
+          ga4Script.async = true;
+          ga4Script.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga4Id;
+          document.head.appendChild(ga4Script);
+
+          function gtag() {
+            window.dataLayer.push(arguments);
+          }
+
+          gtag('js', new Date());
+          gtag('config', ga4Id, {
+            anonymize_ip: true,
+            send_page_view: true,
+          });
+          leadSink = (params) => gtag('event', 'generate_lead', params);
+        }
+
+        if (leadSink) {
+          for (const params of pendingLeads.splice(0)) {
+            try { leadSink(params); } catch { /* optional measurement */ }
+          }
+        }
+
+        try {
+          const today = new Date().toISOString().split('T')[0];
+          const lastVisitDate = localStorage.getItem('ark_visitor_date');
+          const isNewVisitor = lastVisitDate !== today;
+
+          if (isNewVisitor) {
+            localStorage.setItem('ark_visitor_date', today);
+          }
+
+          fetch('/api/analytics/track', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isNewVisitor }),
+          }).catch(() => {});
+        } catch (e) {
+          // Analytics must never block or break the page.
+        }
+      };
+
+      let hasStarted = false;
+      const triggerEvents = ['pointerdown', 'keydown', 'touchstart'];
+      const startWhenIdle = () => {
+        if (hasStarted) return;
+        hasStarted = true;
+        triggerEvents.forEach((eventName) => {
+          window.removeEventListener(eventName, startWhenIdle);
+        });
+
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(loadAnalytics, { timeout: 2000 });
+        } else {
+          window.setTimeout(loadAnalytics, 0);
+        }
+      };
+
+      triggerEvents.forEach((eventName) => {
+        window.addEventListener(eventName, startWhenIdle, { once: true, passive: true });
+      });
+      window.setTimeout(startWhenIdle, 15000);
+    }, { once: true });
+  </script>
+)}
+
+{placement === 'body' && hasGtm && (
+  <noscript>
+    <iframe
+      src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
+      height="0"
+      width="0"
+      class="hidden"
+      aria-hidden="true"
+      tabindex="-1"
+      title="Google Tag Manager"
+    ></iframe>
+  </noscript>
+)}

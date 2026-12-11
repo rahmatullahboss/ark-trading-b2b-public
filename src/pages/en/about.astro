@@ -1,0 +1,177 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { env } from 'cloudflare:workers';
+import { Mail, Phone, ChevronRight } from 'lucide-react';
+import { getSiteMediaUrl } from '../../lib/siteMedia';
+import { getLangFromUrl, useTranslations } from '../../i18n/utils';
+import { getSettingString, getSiteSettings } from '../../lib/siteSettings';
+import { getSettingProfileRows, getSettingTimelineRows } from '../../lib/siteSettingsParsers';
+import { renderSiteRichText } from '../../lib/siteRichText';
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+const settings = await getSiteSettings(env.DB, lang);
+
+export const prerender = false;
+
+import { featuredPhotos } from '../../lib/siteMedia';
+const bgImage = getSettingString(settings, 'about_hero_bg_image', featuredPhotos[1]);
+const officeImage = getSettingString(settings, 'about_office_image', getSiteMediaUrl('office'));
+const ownerChairman = getSettingString(settings, 'about_representative_image', getSiteMediaUrl('ownerChairman'));
+const representativeSignature = getSettingString(settings, 'about_representative_signature_image', '');
+const aboutPageTitle = getSettingString(settings, 'about_page_title', t('about.title'));
+const aboutMetaTitle = getSettingString(settings, 'about_meta_title', `${aboutPageTitle} | Ark Trading`);
+const aboutMetaDescription = getSettingString(settings, 'about_meta_description', 'Learn about Ark Trading, our company profile, representative message, and export business background.');
+const aboutHeroDescription = getSettingString(settings, 'about_hero_description', "Building trust and connecting Japan's quality equipment with the growing needs of the global market.");
+const aboutRepresentativeHeading = getSettingString(settings, 'about_representative_heading', t('about.message'));
+const aboutRepresentativeMessage = getSettingString(settings, 'about_representative_message', `Currently, Japanese used cars, trucks, and heavy machinery are highly valued worldwide, with a vast number of units being exported annually from Japan across the globe.\n\nIn response to these global needs, we humbly offer our expertise in international logistics. We prioritize trust and strong relationships with all partner companies involved in export operations. Our commitment to providing high-quality services remains steadfast.\n\nWe will always strive to be humble, strict with compliance and regulations, and dedicated to being a dependable partner you can rely on, ensuring our foundational values are never forgotten.`);
+const aboutProfileRows = getSettingProfileRows(settings, 'about_profile_rows', [
+  'Company Name|Ark Trading LLC. (合同会社アークトレーディング)',
+  'Main Office|Nagoya, Aichi Prefecture',
+  'Phone|+81 70-9072-7740',
+  'Fax|N/A',
+  'Email|info@arktrading.co.jp',
+  'Established|October, 2012',
+  'Capital|Please update',
+  'Managing Member|Please update',
+  'Business Activities|Export of used cars and construction machinery, wholesale and retail of auto parts, international transport logistics support',
+  'Second Dealer License Number|Reg No. JP-29384820',
+]);
+const aboutHistory = getSettingTimelineRows(settings, 'about_history_rows', [
+  'Oct 2012|Established Ark Trading LLC. in Nagoya, Aichi Prefecture',
+  'Mar 2015|Expanded export operations to the East African market',
+  'Apr 2018|Expanded export yards and active maintenance facilities',
+  'Jan 2022|Registered as a Certified Supplier under JP regulations',
+]);
+const aboutContactBannerTagline = getSettingString(settings, 'about_contact_banner_tagline', 'Used Car Export & Container\nVanning / Ark Trading');
+const aboutHeroDescriptionHtml = renderSiteRichText(aboutHeroDescription);
+const aboutRepresentativeMessageHtml = renderSiteRichText(aboutRepresentativeMessage);
+const aboutContactBannerTaglineHtml = renderSiteRichText(aboutContactBannerTagline);
+
+---
+
+<BaseLayout title={aboutMetaTitle} description={aboutMetaDescription}>
+  
+  {/* Hero Section */}
+  <div class="bg-slate-900 border-b border-brand-red relative overflow-hidden">
+    <div class="absolute inset-0 opacity-20">
+      <img src={bgImage} alt="Background" class="w-full h-full object-cover" />
+      <div class="absolute inset-0 bg-gradient-to-r from-slate-900 to-transparent"></div>
+    </div>
+    
+    <div class="max-w-7xl mx-auto px-4 py-20 lg:py-28 relative z-10">
+      <div class="w-16 h-1 bg-brand-red mb-6"></div>
+      <h1 class="text-4xl md:text-6xl font-extrabold text-white mb-6 uppercase tracking-tight">{aboutPageTitle}</h1>
+      <div class="text-xl text-slate-300 font-medium max-w-2xl leading-relaxed" set:html={aboutHeroDescriptionHtml} />
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto px-4 py-16 space-y-20">
+    
+    {/* Company Profile Photos Section */}
+    <section>
+      <h2 class="text-3xl md:text-4xl font-serif font-bold text-red-600 text-center mb-10">{aboutPageTitle}</h2>
+      
+      {/* Main Photo */}
+      <div class="w-full mb-16">
+        <img src={officeImage} alt="Ark Trading Office" class="w-full h-auto object-cover object-top max-h-[500px] md:max-h-[700px] lg:max-h-[850px] xl:max-h-[950px] rounded shadow-sm" />
+      </div>
+
+
+    </section>
+
+    {/* Message from the Representative */}
+    <section>
+      <h2 class="text-3xl md:text-4xl font-serif font-bold text-red-600 text-center mb-10">{aboutRepresentativeHeading}</h2>
+      
+      <div class="flex flex-col md:flex-row gap-10 items-start">
+        <div class="md:w-3/4">
+          <div class="prose prose-sm max-w-none text-gray-800 md:prose-base mb-6" set:html={aboutRepresentativeMessageHtml} />
+          {representativeSignature && (
+            <img src={representativeSignature} alt="Representative signature" class="h-20 w-auto object-contain" />
+          )}
+        </div>
+        <div class="md:w-1/4 w-3/4 mx-auto md:mx-0">
+          <img src={ownerChairman} alt="Representative Director" class="w-full h-auto object-cover border p-1 border-gray-200" />
+        </div>
+      </div>
+    </section>
+
+    {/* Company Profile Table */}
+    <section>
+      <h2 class="text-3xl md:text-4xl font-serif font-bold text-red-600 text-center mb-10">{aboutPageTitle}</h2>
+      <div class="w-full">
+        <table class="w-full text-left text-sm md:text-base">
+          <tbody class="divide-y divide-gray-300 border-t border-b border-gray-300">
+            {aboutProfileRows.map((row) => (
+              <tr>
+                <th class="py-6 px-4 font-bold text-gray-900 w-1/3 md:w-1/4">{row.label}</th>
+                <td class="py-6 px-4 text-gray-800 whitespace-pre-line">{row.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {/* Company History */}
+    <section>
+      <h2 class="text-3xl md:text-4xl font-serif font-bold text-red-600 text-center mb-10">{t('about.history')}</h2>
+      <div class="w-full">
+        <table class="w-full text-left text-sm md:text-base">
+          <tbody class="divide-y divide-gray-300 border-t border-b border-gray-300">
+            {aboutHistory.map((item) => (
+            <tr>
+              <th class="py-6 px-4 font-bold text-gray-900 w-1/4 relative">
+                <span class="absolute right-0 top-1/2 -translate-y-1/2 transform text-gray-300 tracking-widest text-xs hidden md:inline">ーーーーー</span>
+                {item.date}
+              </th>
+              <td class="py-6 px-4 text-gray-800 md:pl-8">{item.event}</td>
+            </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {/* Contact Banner */}
+    <section class="mt-12 pb-12">
+      <a href="/en/contact/" class="block border border-gray-300 bg-[#e7ebf1] p-1 rounded-lg hover:shadow-lg transition">
+        <div class="flex flex-col md:flex-row items-center bg-white border border-gray-200">
+          <div class="w-full md:w-1/3 p-6 md:border-r border-dashed border-red-300 text-center">
+            <h3 class="text-3xl md:text-4xl text-red-600 font-bold mb-2 font-black italic">{t('contact.title')}</h3>
+            <div class="text-red-600 font-bold text-xs tracking-widest" set:html={aboutContactBannerTaglineHtml} />
+          </div>
+          <div class="w-full md:w-2/3 p-4 md:p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex gap-4 md:gap-8 justify-center items-center w-full md:w-auto">
+              <div class="flex items-center gap-3">
+                <div class="bg-red-600 text-white p-3 rounded-full shadow-md"><Phone className="w-5 h-5"/></div>
+                <div class="text-left">
+                  <span class="text-[10px] font-bold text-gray-500 block">Phone</span>
+                  <span class="text-gray-900 font-bold">Inquiry</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                 <div class="bg-red-600 text-white p-3 rounded-full shadow-md"><Mail className="w-5 h-5"/></div>
+                 <div class="text-left">
+                   <span class="text-[10px] font-bold text-gray-500 block">Email</span>
+                   <span class="text-gray-900 font-bold">24/7</span>
+                 </div>
+              </div>
+            </div>
+            
+            <div class="flex flex-col border-t md:border-t-0 md:border-l border-gray-200 pt-4 md:pt-0 md:pl-6 w-full md:w-auto items-center md:items-start">
+               <div class="bg-black text-white text-[10px] px-2 py-0.5 inline-block w-fit mb-1 font-bold">{t('contact.hours')}</div>
+               <div class="text-sm font-bold text-gray-800 mb-3 text-center md:text-left">9:00〜18:00 <br/><span class="text-[10px] text-gray-500 font-normal">{t('contact.closed')}</span></div>
+               <div class="bg-red-600 shadow-md text-white rounded px-4 py-2 font-bold text-sm w-full md:w-auto text-center flex items-center justify-center gap-2 group-hover:bg-red-700 transition">
+                 <span>{t('contact.cta')}</span>
+                 <ChevronRight className="w-4 h-4 bg-white text-red-600 rounded-full" />
+               </div>
+            </div>
+          </div>
+        </div>
+      </a>
+    </section>
+
+  </div>
+</BaseLayout>
