@@ -16,7 +16,9 @@ for(const source of ['contact','product'] as const)for(const locale of ['ja','en
   const submitAttrs=source==='contact'?'id="submit-btn"':'data-submit-btn';
   const successAttrs=source==='contact'?'id="form-success"':'data-form-success';
   const errorAttrs=source==='contact'?'id="form-error"':'data-form-error';
-  const html=`<!doctype html><style>.hidden{display:none}</style><script>window.__ready=false;window.__events=[];window.addEventListener('fixture-ready',()=>window.__ready=true);window.addEventListener('ark:accepted-inquiry',e=>window.__events.push(e.detail));</script><form ${formAttrs} data-turnstile-enabled="true"><input name="name" required><input name="email" type="email" required><input name="company"><input name="phone"><input name="product" value="QA fixture"><textarea name="message" required></textarea><input type="hidden" name="website"><input type="hidden" name="cf-turnstile-response"><button type="submit" ${submitAttrs}><span>Send</span></button><div class="hidden" ${successAttrs}>Accepted</div><div class="hidden" ${errorAttrs}></div></form><script type="module">${code}</script>`;
+  const productInput = source === 'contact' ? '<input type="hidden" name="product" value="QA machine guide">' : '<input name="product" value="QA fixture" readonly>';
+  const productName = source === 'contact' ? 'QA machine guide' : 'QA fixture';
+  const html=`<!doctype html><style>.hidden{display:none}</style><script>window.__ready=false;window.__events=[];window.addEventListener('fixture-ready',()=>window.__ready=true);window.addEventListener('ark:accepted-inquiry',e=>window.__events.push(e.detail));</script><form ${formAttrs} data-turnstile-enabled="true"><input name="name" required><input name="email" type="email" required><input name="company"><input name="phone">${productInput}<textarea name="message" required></textarea><input type="hidden" name="website"><input type="hidden" name="cf-turnstile-response"><button type="submit" ${submitAttrs}><span>Send</span></button><div class="hidden" ${successAttrs}>Accepted</div><div class="hidden" ${errorAttrs}></div></form><script type="module">${code}</script>`;
   let outcome='reject';
   const requests:any[]=[];
   await page.route('**/*',async route=>{
@@ -46,7 +48,7 @@ for(const source of ['contact','product'] as const)for(const locale of ['ja','en
   outcome='accept';backend?.allow();
   await button.click();await page.locator('form').evaluate(form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
   await expect(success).toBeVisible();await expect(button).toBeHidden();
-  expect(requests).toHaveLength(2);expect(requests[1]).toMatchObject({source,locale,email:'fixture@example.test'});
+  expect(requests).toHaveLength(2);expect(requests[1]).toMatchObject({source,locale,email:'fixture@example.test',product:productName});
   expect(await events()).toEqual([{source,locale}]);
   outcome='spam';await open();await supplyMock();
   await page.locator('[name=website]').evaluate((el:HTMLInputElement)=>el.value='bot');
@@ -54,7 +56,7 @@ for(const source of ['contact','product'] as const)for(const locale of ['ja','en
   if(backend){
    const result=backend.rows();
    expect(result.inquiries).toHaveLength(1);expect(result.messages).toHaveLength(1);
-   expect(result.inquiries[0]).toMatchObject({source,locale,email:'fixture@example.test',message:'QA only'});
+   expect(result.inquiries[0]).toMatchObject({source,locale,email:'fixture@example.test',message:'QA only',product:productName});
    expect(result.messages[0]).toMatchObject({inquiry_id:result.inquiries[0].id,direction:'inbound',channel:'form',sender_email:'fixture@example.test',body_text:'QA only'});
    expect(result.providers).toEqual(['turnstile','notification']);expect(result.scheduled).toBe(1);
   }

@@ -4,6 +4,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { getGuideBySlug } from '../../../lib/machineGuide';
 import { t } from '../../../i18n/utils';
 import { sanitizeHtml, stripHtml } from '../../../lib/sanitize';
+import { getSiteSettings, getSettingString } from '../../../lib/siteSettings';
 import FaqAccordion from '../../../components/FaqAccordion.astro';
 import BreadcrumbSchema from '../../../components/BreadcrumbSchema.astro';
 import FAQSchema from '../../../components/FAQSchema.astro';
@@ -21,7 +22,9 @@ if (!guide) {
   return new Response('Not Found', { status: 404 });
 }
 
-const renderedDescription = sanitizeHtml(guide.description ?? '');
+const renderedDescription = sanitizeHtml(guide.description ?? '', { demoteH1: true });
+const settings = await getSiteSettings(env.DB, locale);
+const whatsappNumber = getSettingString(settings, 'whatsapp_number', '817090727740');
 const metaTitle = guide.metaTitle || `${guide.title} | ARK TRADING`;
 const metaDescription = guide.metaDescription || stripHtml(guide.description || guide.title).slice(0, 160);
 const ogImage = guide.coverImage;
@@ -127,7 +130,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
                 <tbody>
                   {guide.specs.map((s, i) => (
                     <tr class={i % 2 === 0 ? 'bg-slate-50' : 'bg-white'}>
-                      <td class="w-2/5 px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">{s.label}</td>
+                      <th scope="row" class="w-2/5 px-6 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">{s.label}</th>
                       <td class="px-6 py-3 font-medium text-slate-900">
                         {s.value}{s.unit ? ` ${s.unit}` : ''}
                       </td>
@@ -185,7 +188,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
               class="mt-4 block w-full rounded-md bg-slate-950 py-3 text-center text-sm font-bold text-white transition hover:bg-slate-800"
             >📩 {t(locale, 'machineGuide.sendInquiry')}</a>
             <a
-              href={`https://wa.me/819012345678?text=${whatsappPrefill}`}
+              href={`https://wa.me/${whatsappNumber}?text=${whatsappPrefill}`}
               class="mt-2 block w-full rounded-md border border-slate-950/30 py-3 text-center text-sm font-semibold text-slate-950 transition hover:border-slate-950"
             >📞 WhatsApp / LINE</a>
           </div>

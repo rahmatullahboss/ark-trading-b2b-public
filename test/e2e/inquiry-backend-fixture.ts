@@ -44,7 +44,7 @@ export function createInquiryBackend() {
         return {status:result.status,body:await result.text()};
       }finally{globalThis.fetch=original;}
     },
-    rows(){return {inquiries:sql.prepare('SELECT id,source,locale,email,message FROM inquiries').all(),messages:sql.prepare('SELECT inquiry_id,direction,channel,sender_email,body_text FROM inquiry_messages').all(),providers:[...providers],scheduled:notifications.length};},
+    rows(){return {inquiries:sql.prepare('SELECT id,source,locale,email,message,product FROM inquiries').all(),messages:sql.prepare('SELECT inquiry_id,direction,channel,sender_email,body_text FROM inquiry_messages').all(),providers:[...providers],scheduled:notifications.length};},
     close(){sql.close();},
   };
 }
