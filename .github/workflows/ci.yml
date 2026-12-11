@@ -5,25 +5,45 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 5'
+
+permissions:
+  contents: read
 
 jobs:
   quality:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     name: Typecheck, test, and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22.12.0'
           cache: npm
+      - run: npm ci
+      - run: npm run ci
+      - run: node --test scripts/seo-inventory-monitor.test.mjs
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run Astro check, unit tests, and production build
-        run: npm run ci
+  seo-monitor:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Read-only bilingual inventory monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - run: node --test scripts/seo-inventory-monitor.test.mjs
+      - run: node scripts/seo-inventory-monitor.mjs inventory-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bilingual-inventory-audit
+          path: inventory-audit.json
+          if-no-files-found: warn
+          retention-days: 30
