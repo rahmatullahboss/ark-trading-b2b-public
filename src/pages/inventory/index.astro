@@ -1,4 +1,5 @@
 ---
+import { formatInventoryPrice } from "../../lib/inventoryPrice";
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductCard from '../../components/ProductCard';
 import { Filter, Search, ChevronDown } from 'lucide-react';
@@ -26,11 +27,6 @@ const hasPaginationQuery = Array.from(url.searchParams.keys()).some((key) => key
 // If filtered, we hide from indexing
 const isFilteredView = Boolean(currentCategory || currentBrand || currentSearch || hasPaginationQuery);
 
-function formatInventoryPrice(price: string | null) {
-  if (!price) return '価格を問い合わせる';
-  const numericPrice = Number(price);
-  return Number.isFinite(numericPrice) ? `¥${numericPrice.toLocaleString()}` : price;
-}
 
 // Fetch products with reasonable limit for SSR performance
 const { data: products } = await getPaginatedProducts(env.DB, {
@@ -224,7 +220,7 @@ const categorySections = sortedCategories.map((category) => {
                     year: product.year,
                     mileage: product.operating_hours ? `${product.operating_hours} hrs` : product.mileage ? `${product.mileage} km` : null,
                     condition: product.condition,
-                    price: formatInventoryPrice(product.price ?? null),
+                    price: formatInventoryPrice(product.price, 'ja'),
                     thumbnail: product.thumbnail,
                     yardName: product.yardName,
                     status: product.status,

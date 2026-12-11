@@ -19,8 +19,10 @@ export function inspectPage(url, status, html) {
   const product = nodes.find(n => n?.['@type'] === 'Product' || (Array.isArray(n?.['@type']) && n['@type'].includes('Product')));
   const offers = product?.offers ? (Array.isArray(product.offers) ? product.offers : [product.offers]) : [];
   const badge = [...html.matchAll(/>\s*(在庫あり|売切れ|近日入荷|新着|IN STOCK|SOLD OUT|COMING SOON|NEW)\s*<\//g)].map(m=>m[1]);
+  const visibleText = clean(html.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, ''));
+  const invalidPrice = /(?:[$¥￥]|\b(?:USD|JPY)\s*)\s*(?:NaN|Infinity)\b/i.test(visibleText);
   const fallback = /Excellent condition\. Ready for export\.|良好な状態。輸出準備完了/.test(condition?.[1]??'');
-  return {url,status,canonical:canonical?attr(canonical,'href'):null,h1:heading,product:!!product||!!condition,productSchema:!!product,condition:condition?clean(condition[1]):null,stockLabels:[...new Set(badge)],offers:offers.map(o=>({availability:o.availability??null,itemCondition:o.itemCondition??null})),fallback,invalidJsonLd};
+  return {url,status,canonical:canonical?attr(canonical,'href'):null,h1:heading,product:!!product||!!condition,productSchema:!!product,condition:condition?clean(condition[1]):null,stockLabels:[...new Set(badge)],offers:offers.map(o=>({availability:o.availability??null,itemCondition:o.itemCondition??null})),fallback,invalidJsonLd,invalidPrice};
 }
 
 async function get(url) {
@@ -49,7 +51,7 @@ async function crawl() {
   const key=r=>new URL(r.url).pathname.replace(/^\/en\//,'/').replace(/\/$/,'');
   const jaKeys=new Set(ja.map(key)),enKeys=new Set(en.map(key));
   const unmatched=[...ja.filter(r=>!enKeys.has(key(r))),...en.filter(r=>!jaKeys.has(key(r)))].map(r=>r.url);
-  const issues=rows.filter(r=>r.status!==200||r.canonical!==r.url||r.h1?.length!==1||r.invalidJsonLd||r.product&&!r.condition||!r.product&&!isKnownCategory(r)||r.fallback).map(r=>r.url);
+  const issues=rows.filter(r=>r.status!==200||r.canonical!==r.url||r.h1?.length!==1||r.invalidJsonLd||r.product&&!r.condition||!r.product&&!isKnownCategory(r)||r.fallback||r.invalidPrice).map(r=>r.url);
   const summary={sitemapUrls:urls.size,candidates:rows.length,products:products.length,ja:ja.length,en:en.length,jaProductSchema:ja.filter(r=>r.productSchema).length,enProductSchema:en.filter(r=>r.productSchema).length,jaStock:ja.filter(r=>r.stockLabels.includes('在庫あり')).length,enStock:en.filter(r=>r.stockLabels.includes('IN STOCK')).length,jaConditions:ja.reduce((a,r)=>(a[r.condition??'(missing)']=(a[r.condition??'(missing)']??0)+1,a),{}),unmatched,issues,categoryPages:rows.filter(r=>!r.product&&isKnownCategory(r)&&r.status===200).map(r=>r.url)};
   const receipt={observedAt:new Date().toISOString(),scope:'Public read-only inventory sitemap crawl; stock labels are not physical verification',summary,rows};
   const output=process.argv[2];if(output)await writeFile(output,JSON.stringify(receipt,null,2)+'\n');

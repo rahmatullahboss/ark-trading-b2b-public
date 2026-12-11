@@ -1,4 +1,5 @@
 ---
+import { formatInventoryPrice } from "../../../lib/inventoryPrice";
 import { inventoryConditionText } from '../../../lib/inventoryCondition';
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
@@ -108,8 +109,7 @@ if (!categoryContent) {
 const name = product ? (product.name || product.nameJa) : '';
 const whatsappUrl = product ? getWhatsAppUrl(`Hello Ark Trading, I am inquiring about ${name} (Ref: ${product.refNumber})`) : '';
 const allImages = product ? [product.thumbnail, ...(product.images || [])].filter(Boolean) : [];
-const numericPrice = product?.price ? Number(product.price) : Number.NaN;
-const priceDisplay = Number.isFinite(numericPrice) ? `¥${numericPrice.toLocaleString()}` : (product?.price || 'Ask For Price');
+const priceDisplay = formatInventoryPrice(product?.price, 'en');
 const inquiryPath = product ? `/en/contact?product=${encodeURIComponent(`${name} (${product.brand || ''} ${product.model || ''})`.replace(/\s+\)/g, ')').trim())}` : '';
 const productStatusBadge = product ? getProductStatusBadge(product.status || 'in_stock', 'en') : null;
 ---
@@ -201,7 +201,7 @@ const productStatusBadge = product ? getProductStatusBadge(product.status || 'in
                   <h3 class="text-sm font-bold text-slate-900 group-hover:text-red-600 transition line-clamp-2 mb-2">{p.name}</h3>
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-medium text-slate-500">{p.year && `${p.year}`}{p.operatingHours && ` · ${p.operatingHours}h`}</span>
-                    {p.price && p.price !== 'Ask for Price' ? (<span class="text-sm font-bold text-red-600">${Number(p.price).toLocaleString()}</span>) : (<span class="text-xs font-semibold text-slate-500">Ask for Price</span>)}
+                    {<span class="text-sm font-bold text-slate-700">{formatInventoryPrice(p.price, 'en')}</span>}
                   </div>
                 </div>
               </a>

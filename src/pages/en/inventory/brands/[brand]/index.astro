@@ -1,4 +1,5 @@
 ---
+import { formatInventoryPrice } from "../../../../../lib/inventoryPrice";
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../../../../../layouts/BaseLayout.astro';
 import BreadcrumbSchema from '../../../../../components/BreadcrumbSchema.astro';
@@ -209,11 +210,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
                   <span class="text-xs font-medium text-slate-500">
                     {product.year}{product.operatingHours && ` · ${product.operatingHours}h`}
                   </span>
-                  {product.price && product.price !== 'Ask for Price' ? (
-                    <span class="text-sm font-bold text-brand-red">${Number(product.price).toLocaleString()}</span>
-                  ) : (
-                    <span class="text-xs font-semibold text-slate-500">Ask for Price</span>
-                  )}
+                  <span class="text-sm font-bold text-slate-700">{formatInventoryPrice(product.price, 'en')}</span>
                 </div>
               </div>
             </a>
