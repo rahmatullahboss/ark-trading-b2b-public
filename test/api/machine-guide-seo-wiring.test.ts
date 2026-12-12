@@ -23,7 +23,8 @@ describe('machine guide search and enquiry wiring', () => {
 
     it('preserves machine interest using the existing inquiry product field: ' + (prefix || 'ja'), () => {
       const page = read('src/pages/' + prefix + 'contact.astro');
-      expect(page).toContain('!prefilledProduct && <input type="hidden" name="product" value={machineTitle.slice(0, 500)}');
+      expect(page).toContain('resolveInquiryContext(url.searchParams,');
+      expect(page).toContain('name="product" value={inquiryContext.subject} readonly');
       expect(page).toContain("product: (formData.get('product') as string) || undefined");
       expect(page).not.toContain('name="machine"');
     });

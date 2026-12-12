@@ -16,14 +16,14 @@ for(const source of ['contact','product'] as const)for(const locale of ['ja','en
   const submitAttrs=source==='contact'?'id="submit-btn"':'data-submit-btn';
   const successAttrs=source==='contact'?'id="form-success"':'data-form-success';
   const errorAttrs=source==='contact'?'id="form-error"':'data-form-error';
-  const productInput = source === 'contact' ? '<input type="hidden" name="product" value="QA machine guide">' : '<input name="product" value="QA fixture" readonly>';
-  const productName = source === 'contact' ? 'QA machine guide' : 'QA fixture';
+  const productName = source === 'contact' ? (locale === 'ja' ? '機材: 油圧ショベル | 仕向地: バングラデシュ' : 'Equipment: Excavators | Destination: Bangladesh') : 'QA fixture';
+  const productInput = `<input name="product" value="${productName}" readonly>`;
   const html=`<!doctype html><style>.hidden{display:none}</style><script>window.__ready=false;window.__events=[];window.addEventListener('fixture-ready',()=>window.__ready=true);window.addEventListener('ark:accepted-inquiry',e=>window.__events.push(e.detail));</script><form ${formAttrs} data-turnstile-enabled="true"><input name="name" required><input name="email" type="email" required><input name="company"><input name="phone">${productInput}<textarea name="message" required></textarea><input type="hidden" name="website"><input type="hidden" name="cf-turnstile-response"><button type="submit" ${submitAttrs}><span>Send</span></button><div class="hidden" ${successAttrs}>Accepted</div><div class="hidden" ${errorAttrs}></div></form><script type="module">${code}</script>`;
   let outcome='reject';
   const requests:any[]=[];
   await page.route('**/*',async route=>{
    const req=route.request();
-   if(req.url()==='https://qa.invalid/')return route.fulfill({contentType:'text/html',body:html});
+   if(req.url()==='https://qa.invalid/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
    if(req.url()==='https://qa.invalid/api/inquiries'&&req.method()==='POST'){
     requests.push(req.postDataJSON());
     if(outcome==='accept')await new Promise(resolve=>setTimeout(resolve,250));
