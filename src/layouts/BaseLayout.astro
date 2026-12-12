@@ -6,7 +6,6 @@ import MobileBottomNav from '../components/MobileBottomNav.astro';
 import Analytics from '../components/Analytics.astro';
 import '../styles/fonts.css';
 import '../styles/global.css';
-import { getSiteMediaUrl } from '../lib/siteMedia';
 import {
 	getCanonicalPath,
 	getLocaleAlternates,
@@ -56,8 +55,6 @@ const defaultDescription = lang === 'ja'
 	? '厳選された日本製中古重機・車両を世界中の港へ。名古屋から直接輸出。'
 	: 'Premium Japanese Heavy Machinery & Vehicles. Direct from Nagoya.';
 const resolvedDescription = description || defaultDescription;
-const faviconPng = getSiteMediaUrl('faviconPng');
-const faviconIco = getSiteMediaUrl('faviconIco');
 const currentPath = getCanonicalPath(canonicalPath || Astro.url.pathname);
 const canonicalUrl = new URL(currentPath, Astro.site).toString();
 const alternateLinks = getLocaleAlternates(currentPath);
@@ -80,8 +77,7 @@ const pageHasExplicitBreadcrumbSchema = hasExplicitBreadcrumbSchema(Astro.url.pa
 		<meta name="robots" content={robots} />
 		<meta http-equiv="Content-Security-Policy" content={contentSecurityPolicy} />
 		<meta name="referrer" content="strict-origin-when-cross-origin" />
-		<link rel="icon" type="image/png" href={faviconPng} />
-		<link rel="alternate icon" type="image/x-icon" href={faviconIco} />
+		<link rel="icon" type="image/png" sizes="728x728" href="/favicon.png" />
 		<link rel="canonical" href={canonicalUrl} />
 		{alternateLinks.map((link) => (
 			<link rel="alternate" hreflang={link.hrefLang} href={link.href} />
