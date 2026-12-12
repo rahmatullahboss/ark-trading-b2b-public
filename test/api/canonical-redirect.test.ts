@@ -93,9 +93,9 @@ describe('canonical redirect normalization', () => {
     expect(getCanonicalRedirectUrl('https://www.arktrading.co.jp/contact/?product=ZX200&brand=Isuzu&utm_source=google')).toBe(
       'https://arktrading.co.jp/contact/?product=ZX200',
     );
-    expect(getCanonicalRedirectUrl('https://arktrading.co.jp/en/contact/?category=Excavators')).toBe(
-      'https://arktrading.co.jp/en/contact/',
-    );
+    expect(getCanonicalRedirectUrl('https://arktrading.co.jp/en/contact/?category=Excavators')).toBeNull();
+    expect(getCanonicalRedirectUrl('https://arktrading.co.jp/contact/?category=excavators&country=bangladesh')).toBeNull();
+    expect(getCanonicalRedirectUrl('https://arktrading.co.jp/en/contact?category=excavators&country=bangladesh&utm_source=google')).toBe('https://arktrading.co.jp/en/contact/?category=excavators&country=bangladesh');
     expect(getCanonicalRedirectUrl('https://arktrading.co.jp/inventory/product-1/?v=20260401')).toBe(
       'https://arktrading.co.jp/inventory/product-1/',
     );

@@ -61,7 +61,7 @@ if (categoryContent) {
   });
 
   const catInStockCount = catPagination.inStockTotal;
-  const catContactUrl = `/contact?category=${encodeURIComponent(categoryContent.nameJa)}`;
+  const catContactUrl = `/contact/?category=${encodeURIComponent(categoryContent.slug)}`;
   const catWhatsappUrl = getWhatsAppUrl(`${categoryContent.nameJa}について問い合わせたいです`);
 
   const itemListSchema = {

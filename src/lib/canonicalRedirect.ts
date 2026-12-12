@@ -15,7 +15,8 @@ const NON_CONTENT_PARAMS = new Set([
   'source',
   'v',
 ]);
-const CONTACT_NON_CONTENT_PARAMS = new Set(['brand', 'category']);
+// Category is a functional inquiry subject, not tracking noise.
+const CONTACT_NON_CONTENT_PARAMS = new Set(['brand']);
 const BRAND_CANONICAL_SLUGS: Record<string, string> = {
   cat: 'caterpillar',
 };
