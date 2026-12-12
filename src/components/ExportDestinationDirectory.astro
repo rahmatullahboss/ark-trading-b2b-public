@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { EXPORT_COUNTRY_CONTENT } from '../lib/exportContent';
+interface Props { locale: 'ja' | 'en' }
+const { locale } = Astro.props;
+const en = locale === 'en';
+const prefix = en ? '/en' : '';
+const title = en ? 'Export Destinations for Used Japanese Machinery' : '日本の中古重機・輸出先一覧';
+const description = en ? 'Explore country-specific machinery export guides, inspection questions, shipping and import considerations. Choose your destination and request a quote.' : '国別の中古重機輸出ガイド、機体点検、輸送・輸入条件をご確認ください。仕向地を選び、見積もりをご依頼いただけます。';
+---
+<BaseLayout title={title} description={description} locale={locale} canonicalPath={prefix + '/export/'}>
+  <section class="bg-slate-950 text-white py-14 md:py-20">
+    <div class="mx-auto max-w-6xl px-4">
+      <h1 class="text-3xl md:text-5xl font-black mb-4">{title}</h1>
+      <p class="text-slate-300 max-w-3xl leading-relaxed">{description}</p>
+    </div>
+  </section>
+  <section class="py-12 bg-slate-50">
+    <div class="mx-auto max-w-6xl px-4">
+      <h2 class="text-2xl font-black mb-6">{en ? 'Choose your destination' : '仕向地を選択'}</h2>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {EXPORT_COUNTRY_CONTENT.map(country => (
+          <a href={prefix + '/export/' + country.slug + '/'} class="block rounded-xl border border-slate-200 bg-white p-5 hover:border-brand-red hover:shadow-md transition">
+            <h3 class="font-bold text-lg mb-2">{country.flagEmoji} {en ? country.nameEn : country.nameJa}</h3>
+            <p class="text-sm text-slate-600">{en ? 'Export and import guide →' : '輸出・輸入ガイド →'}</p>
+          </a>
+        ))}
+      </div>
+      <p class="mt-8 text-sm text-slate-600">{en ? 'Confirm the applicable import requirements, freight and local charges for your specific equipment before purchase.' : '購入前に対象機材の輸入条件、運賃、現地費用をご確認ください。'}</p>
+      <a href={prefix + '/contact/'} class="inline-block mt-4 rounded-lg bg-brand-red px-6 py-3 font-bold text-white">{en ? 'Request a quote' : '見積もりを依頼する'}</a>
+    </div>
+  </section>
+</BaseLayout>

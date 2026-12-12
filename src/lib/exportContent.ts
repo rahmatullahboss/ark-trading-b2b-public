@@ -29,6 +29,8 @@ export interface ExportCountryContent {
   faqJa: ExportFAQ[];
   transitDays: string;
   portOfEntry: string;
+  shippingMethods?: { en: string; ja: string };
+  officialSources?: { labelEn: string; labelJa: string; url: string }[];
 }
 
 export const EXPORT_COUNTRY_CONTENT: ExportCountryContent[] = [
@@ -114,37 +116,43 @@ export const EXPORT_COUNTRY_CONTENT: ExportCountryContent[] = [
     nameEn: 'Australia',
     nameJa: 'オーストラリア',
     flagEmoji: '🇦🇺',
-    titleEn: 'Export Heavy Machinery to Australia — Japanese Equipment for Mining & Construction',
-    titleJa: 'オーストラリア向け中古重機輸出 — Ark Trading',
-    metaDescEn: 'Export Japanese used machinery to Australia. Mining equipment, excavators, tractors — compliant with Australian safety standards. Direct from Nagoya.',
-    metaDescJa: '日本からオーストラリアへ中古重機を輸出。鉱業機材、ショベル、トラクター。オーストラリア安全基準適合。名古屋から直送。',
-    heroDescEn: 'Australia\'s booming mining and construction sectors create strong demand for reliable Japanese heavy machinery. From iron ore mines in Western Australia to urban construction in Sydney and Melbourne — Japanese Komatsu, Hitachi, and Kobelco equipment is trusted across the continent. Ark Trading exports directly from Nagoya to Australian ports with full compliance support.',
-    heroDescJa: 'オーストラリアの活発な鉱業・建設セクターは日本製重機への強い需要を生んでいます。西オーストラリアの鉄鉱山からシドニー・メルボルンの都市建設まで、日本のコマツ・日立・コベルコが信頼を得ています。',
-    shippingInfoEn: 'Direct service from Nagoya to Sydney, Melbourne, Brisbane, Fremantle (Perth). Transit: 10-16 days. Australia receives frequent sailings from Japan making it one of the fastest export routes.',
-    shippingInfoJa: '名古屋からシドニー、メルボルン、ブリスベン、フリーマントル（パース）への直行サービス。輸送：10〜16日。日本から頻繁な便があり最速ルートの一つ。',
+    titleEn: 'Import Used Japanese Machinery to Australia | Cleaning & Shipping Guide',
+    titleJa: 'オーストラリア向け中古重機輸出・洗浄と輸送の確認 — Ark Trading',
+    metaDescEn: 'Buying used excavators or machinery from Japan for Australia? Check biosecurity cleaning, asbestos risk, import requirements and shipping quotes.',
+    metaDescJa: '日本からオーストラリアへ中古重機を輸入する際の洗浄、バイオセキュリティ、アスベスト対策、輸送見積もりの確認。',
+    heroDescEn: 'Planning to import used Japanese equipment for an Australian project? Compare the exact machine, condition and transport dimensions, then confirm biosecurity and customs requirements before purchase. Ask Ark Trading for sourcing and an itemized export quotation.',
+    heroDescJa: 'オーストラリア向けに日本の中古重機をご検討の方へ。実機の状態や輸送寸法を比較し、購入前にバイオセキュリティと通関条件をご確認ください。調達や輸出見積もりについてお問い合わせいただけます。',
+    shippingInfoEn: 'Share your preferred Australian port, machine dimensions, weight and attachments. Ask the freight provider to confirm the vessel, route, loading method and schedule. Budget separately for cleaning, inspection, port handling and any inland delivery unless included in your written quote.',
+    shippingInfoJa: '希望するオーストラリアの港、機体寸法・重量、付属品をお知らせください。船便、航路、積載方法、日程は輸送業者へ確認し、見積もりに含まれない洗浄・検査・港湾作業・国内輸送費もご考慮ください。',
     popularCategories: ['excavators', 'mini-excavators', 'wheel-loaders', 'generators', 'tractors'],
     importRegulationsEn: [
-      'Biosecurity inspection (BICON) required — all equipment must be clean of soil and plant matter',
-      'Asbestos-free declaration for pre-2004 models',
-      'Import duty: 0-5% depending on equipment type',
-      'GST of 10% applies on imported value',
-      'Australian Design Rules (ADR) compliance for road-registerable vehicles',
+      'Check the applicable machinery import conditions in Australia’s BICON system before purchase and shipment.',
+      'Used machinery must meet the applicable biosecurity cleanliness standards; soil and organic contamination can cause inspection, treatment or rejection.',
+      'Australia prohibits asbestos imports except where a lawful exception or permission applies; assess risk regardless of machine age and obtain appropriate evidence.',
+      'Confirm tariff classification, duties, GST and any vehicle or equipment approvals with your Australian customs broker.',
     ],
     importRegulationsJa: [
-      'バイオセキュリティ検査（BICON）必須 — すべての機材は土壌・植物質が除去された状態が必要',
-      '2004年以前のモデルにはアスベスト不使用宣言が必要',
-      '輸入関税：機材タイプにより0〜5%',
-      'GSTが輸入額の10%適用',
+      '購入・出荷前にBICONで対象機械の輸入条件を確認してください。',
+      '中古機械は適用されるバイオセキュリティ洗浄基準を満たす必要があります。土壌や有機物の付着は検査・処理・輸入拒否につながる場合があります。',
+      'オーストラリアでは法的な例外や許可を除きアスベストの輸入が禁止されています。年式を問わずリスクを確認し、必要な証拠を用意してください。',
+      '関税分類、関税、GST、機材・車両の許認可は現地の通関業者へご確認ください。',
     ],
     faqEn: [
-      { question: 'What biosecurity requirements exist for importing machinery to Australia?', answer: 'All imported machinery must pass Australian Biosecurity (BICON) inspection. Equipment must be free of soil, plant matter, insects, and animal contamination. Ark Trading arranges professional steam-cleaning and inspection certificates before shipment to ensure smooth customs clearance in Australia.' },
-      { question: 'How fast is shipping from Japan to Australia?', answer: 'Japan to Australia is one of the shortest shipping routes: Nagoya to Sydney takes just 10-12 days, Melbourne 11-14 days, and Fremantle (Perth) 12-16 days. Multiple weekly sailings are available.' },
+      { question: 'What should I check before importing used machinery into Australia?', answer: 'Review the current BICON conditions, plan cleaning and inspection, assess asbestos risk and confirm the specific machine’s customs classification with your broker.' },
+      { question: 'Can I receive a fixed shipping time before choosing a machine?', answer: 'Transit depends on the actual unit, port, freight method and vessel schedule. Request a current written quotation and confirm the expected sailing and arrival dates before committing.' },
     ],
     faqJa: [
-      { question: 'オーストラリアへの輸入のバイオセキュリティ要件は？', answer: 'すべての輸入機械はバイオセキュリティ（BICON）検査に合格する必要があります。土壌、植物質、昆虫、動物汚染がないことが条件です。出荷前にスチームクリーニングと検査証明書を手配します。' },
+      { question: 'オーストラリアへ中古機械を輸入する前に何を確認すべきですか？', answer: 'BICONの最新条件、洗浄・検査、アスベストリスク、対象機の関税分類を現地の通関業者と確認してください。' },
+      { question: '輸送日数は事前に確定できますか？', answer: '実機、港、輸送方法、船便により異なります。購入前に最新の見積もりと予定日をご確認ください。' },
     ],
-    transitDays: '10-16 days',
+    transitDays: 'Confirm with quote',
     portOfEntry: 'Sydney / Melbourne / Fremantle',
+    shippingMethods: { en: 'Confirm by unit', ja: '機体別に確認' },
+    officialSources: [
+      { labelEn: 'Australian machinery import conditions', labelJa: '豪州の機械輸入条件', url: 'https://www.agriculture.gov.au/import/goods/vehicles-machinery' },
+      { labelEn: 'Machinery cleanliness requirements', labelJa: '機械の洗浄基準', url: 'https://www.agriculture.gov.au/import/goods/vehicles-machinery/regulations/cleanliness' },
+      { labelEn: 'Australian Border Force asbestos guidance', labelJa: '豪州国境警備隊のアスベスト指針', url: 'https://www.abf.gov.au/importing-exporting-and-manufacturing/prohibited-goods/asbestos/ensuring-the-goods-do-not-contain-asbestos' },
+    ],
   },
   {
     slug: 'qatar',
@@ -433,6 +441,51 @@ export const EXPORT_COUNTRY_CONTENT: ExportCountryContent[] = [
     faqJa: [],
     transitDays: '28-35 days',
     portOfEntry: 'San Antonio / Valparaíso',
+  },
+  {
+    slug: 'bangladesh',
+    nameEn: 'Bangladesh',
+    nameJa: 'バングラデシュ',
+    flagEmoji: '🇧🇩',
+    titleEn: 'Used Excavators from Japan to Bangladesh | Import & Quote Guide',
+    titleJa: 'バングラデシュ向け日本の中古重機輸出・輸入見積もり — Ark Trading',
+    metaDescEn: 'Compare Japanese used excavators for Bangladesh. Prepare a Chattogram shipping quote, machine inspection and customs classification before purchase.',
+    metaDescJa: 'バングラデシュ向け日本の中古ショベル。機体点検、チッタゴン港への輸送見積もり、関税分類を購入前に確認。',
+    heroDescEn: 'Buying a used excavator or mini excavator from Japan for work in Bangladesh? Start with the machine’s actual condition, site requirements and budget, then request a quotation for your preferred destination. Check whether local import rules permit the specific used equipment before committing.',
+    heroDescJa: 'バングラデシュで使用する日本の中古ショベル・ミニショベルをお探しの方へ。実機の状態、現場条件、予算を確認し、希望する仕向地への見積もりをご依頼ください。購入前に対象中古機の輸入可否を確認しましょう。',
+    shippingInfoEn: 'Tell us whether your preferred destination is Chattogram and provide the machine model, verified transport dimensions, weight and attachments. Ask for the proposed freight route, loading method, expected dates and an itemized quotation. Confirm which charges are included and which local port, customs and inland costs remain payable in Bangladesh.',
+    shippingInfoJa: 'チッタゴン港など希望する仕向地と、型式、確認済みの輸送寸法・重量、付属品をお知らせください。航路、積載方法、予定日、費用内訳を確認し、現地港湾費、通関費、国内輸送費の負担範囲を明確にしてください。',
+    popularCategories: ['excavators', 'mini-excavators', 'wheel-loaders', 'forklifts'],
+    importRegulationsEn: [
+      'Ask your Bangladesh customs broker to confirm the current import eligibility and correct tariff classification of the exact used equipment.',
+      'Check the operative tariff and applicable duties, taxes and exemptions using Bangladesh Customs; do not assume a single rate for every machine.',
+      'Confirm which commercial invoice, transport document, machine identification and other import documents are needed before shipment.',
+      'Confirm payment, importer registration and clearance requirements with your bank and licensed broker, and budget for local port and inland delivery charges.',
+    ],
+    importRegulationsJa: [
+      '現地の通関業者に対象中古機の輸入可否と関税分類をご確認ください。',
+      'バングラデシュ税関の最新税率表で関税・税金・免除条件を確認し、機種共通の税率と考えないでください。',
+      '商業送り状、輸送書類、機体識別資料、その他必要書類を出荷前に確認してください。',
+      '銀行・通関業者と支払方法、輸入者登録、通関条件を確認し、港湾費や国内輸送費も予算に含めてください。',
+    ],
+    faqEn: [
+      { question: 'How much does it cost to import a used excavator into Bangladesh?', answer: 'The landed cost depends on the machine price, freight, insurance if applicable, tariff classification, duties and local charges. Request an itemized quote and have a local broker verify the current taxes and fees.' },
+      { question: 'Can I ship an excavator from Japan to Chattogram?', answer: 'Ask for a current freight proposal using the exact unit dimensions, weight and attachment configuration. The carrier and broker must confirm route, handling and import eligibility before booking.' },
+      { question: 'What should I check before buying?', answer: 'Request machine identification, recent photographs, service history where available, an operating video and inspection evidence. Compare the condition and transport dimensions with your intended work and local parts support.' },
+    ],
+    faqJa: [
+      { question: 'バングラデシュへの中古ショベル輸入費用はいくらですか？', answer: '機体価格、運賃、必要な保険、関税分類、税金、現地費用により異なります。内訳付き見積もりと現地通関業者の確認が必要です。' },
+      { question: 'チッタゴン港への輸送は可能ですか？', answer: '対象機の寸法・重量・付属品を基に最新の輸送案をお問い合わせください。航路、荷役、輸入可否は船社と通関業者の確認が必要です。' },
+      { question: '購入前に何を確認すべきですか？', answer: '機体識別情報、最近の写真、入手可能な整備記録、稼働動画、点検資料を確認し、用途や部品供給と照合してください。' },
+    ],
+    transitDays: 'Confirm with quote',
+    portOfEntry: 'Chattogram',
+    shippingMethods: { en: 'Confirm by unit', ja: '機体別に確認' },
+    officialSources: [
+      { labelEn: 'Bangladesh Customs — operative tariff', labelJa: 'バングラデシュ税関・関税情報', url: 'https://customs.gov.bd/index.jsf' },
+      { labelEn: 'Bangladesh Customs — harmonised tariff', labelJa: 'バングラデシュ税関・関税分類', url: 'https://customs.gov.bd/portal/services/tariff/index.jsf' },
+      { labelEn: 'Chattogram Port Authority', labelJa: 'チッタゴン港湾局', url: 'https://cpa.gov.bd/' },
+    ],
   },
 ];
 

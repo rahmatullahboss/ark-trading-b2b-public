@@ -43,7 +43,7 @@ const heroTitleHighlight = exportOverrides.title_highlight || '中古重機・�
 const heroDescription = exportOverrides.hero_description || content.heroDescJa;
 const quoteLabel = exportOverrides.quote_label || '見積もりを依頼する →';
 const whatsappLabel = exportOverrides.whatsapp_label || 'WhatsApp';
-const transitDays = exportOverrides.transit_days || content.transitDays;
+const transitDays = exportOverrides.transit_days || (content.transitDays === 'Confirm with quote' ? '見積もり時に確認' : content.transitDays);
 const portOfEntry = exportOverrides.port_of_entry || content.portOfEntry;
 const shippingLabel = exportOverrides.shipping_label || '名古屋港からの輸送時間';
 const portLabel = exportOverrides.port_label || '到着港';
@@ -54,7 +54,7 @@ const regulationsSectionTitle = exportOverrides.regulations_section_title || '�
 const categoriesSectionTitle = exportOverrides.categories_section_title || `${content.nameJa}で人気の機材カテゴリー`;
 const faqSectionTitle = exportOverrides.faq_section_title || `${content.nameJa}への輸出 — よくある質問`;
 const ctaTitle = exportOverrides.cta_title || `${content.nameJa}向けのお見積もり`;
-const ctaDescription = exportOverrides.cta_description || `名古屋から${portOfEntry}までの輸送費込みのお見積もりをお出しします。お気軽にお問い合わせください。`;
+const ctaDescription = exportOverrides.cta_description || `${portOfEntry}向けの費用内訳付き見積もりを依頼し、運賃や現地費用の負担範囲をご確認ください。`;
 const ctaLabel = exportOverrides.cta_label || 'お問い合わせ →';
 const contactUrl = `/contact?country=${encodeURIComponent(content.nameJa)}`;
 const whatsappUrl = getWhatsAppUrl(`${content.nameJa}向けの重機輸出について問い合わせたいです`);
@@ -127,7 +127,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while
           <p class="text-sm font-semibold text-slate-500">{portLabel}</p>
         </div>
         <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 text-center">
-          <p class="text-3xl font-black text-slate-900 mb-1">✅ RoRo & Container</p>
+          <p class="text-3xl font-black text-slate-900 mb-1">✅ {content.shippingMethods?.ja || 'RoRo & Container'}</p>
           <p class="text-sm font-semibold text-slate-500">{methodLabel}</p>
         </div>
       </div>
@@ -149,6 +149,16 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while
               </li>
             ))}
           </ul>
+          {content.officialSources?.length && (
+            <div class="mt-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-2">公式情報</h3>
+              <ul class="space-y-2 text-sm">
+                {content.officialSources.map(source => (
+                  <li><a href={source.url} class="text-slate-700 underline hover:text-brand-red">{source.labelJa}</a></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </div>

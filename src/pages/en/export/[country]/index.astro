@@ -54,7 +54,7 @@ const regulationsSectionTitle = exportOverrides.regulations_section_title || 'Im
 const categoriesSectionTitle = exportOverrides.categories_section_title || `Popular Equipment for ${content.nameEn}`;
 const faqSectionTitle = exportOverrides.faq_section_title || `FAQ — Exporting to ${content.nameEn}`;
 const ctaTitle = exportOverrides.cta_title || `Get a Quote for ${content.nameEn}`;
-const ctaDescription = exportOverrides.cta_description || `We'll provide a complete CIF quote including ${portOfEntry} delivery. Contact us today.`;
+const ctaDescription = exportOverrides.cta_description || `Request an itemized quote for ${portOfEntry} and confirm which shipping and local charges are included.`;
 const ctaLabel = exportOverrides.cta_label || 'Contact Us →';
 const contactUrl = `/en/contact?country=${encodeURIComponent(content.nameEn)}`;
 const whatsappUrl = getWhatsAppUrl(`I want to inquire about exporting machinery to ${content.nameEn}`);
@@ -125,7 +125,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while
           <p class="text-sm font-semibold text-slate-500">{portLabel}</p>
         </div>
         <div class="bg-slate-50 rounded-2xl border border-slate-200 p-6 text-center">
-          <p class="text-3xl font-black text-slate-900 mb-1">✅ RoRo & Container</p>
+          <p class="text-3xl font-black text-slate-900 mb-1">✅ {content.shippingMethods?.en || 'RoRo & Container'}</p>
           <p class="text-sm font-semibold text-slate-500">{methodLabel}</p>
         </div>
       </div>
@@ -145,6 +145,16 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=86400, stale-while
               </li>
             ))}
           </ul>
+          {content.officialSources?.length && (
+            <div class="mt-5">
+              <h3 class="text-sm font-bold text-slate-800 mb-2">Official information</h3>
+              <ul class="space-y-2 text-sm">
+                {content.officialSources.map(source => (
+                  <li><a href={source.url} class="text-slate-700 underline hover:text-brand-red">{source.labelEn}</a></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </div>

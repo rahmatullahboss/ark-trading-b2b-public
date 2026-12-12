@@ -93,7 +93,8 @@ export const GET: APIRoute = async () => {
     ));
   }
 
-  // Export destination pages
+  // Export destination directory and country pages
+  entries.push(buildUrl(`${SITE_DOMAIN}/export/`, `${SITE_DOMAIN}/en/export/`));
   for (const countrySlug of getAllExportSlugs()) {
     entries.push(buildUrl(
       `${SITE_DOMAIN}/export/${countrySlug}/`,
